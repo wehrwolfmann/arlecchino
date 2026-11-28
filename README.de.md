@@ -64,7 +64,8 @@ einem Link zum Quelltext), das `run` und `difftest` neben der Binärdatei finden
 macOS-Binärdateien sind nicht signiert: das Quarantäne-Flag entfernt
 `xattr -d com.apple.quarantine arlecchino arlecchino-gui`. Windows und macOS werden
 weniger getestet als Linux. Zur Laufzeit wird nur ein **JDK 11+** im `PATH` benötigt
-(`java`/`javac`/`javap`/`jar`); `git` braucht man nur, wenn man FreeJ2ME aus dem Quelltext baut.
+(`java`/`javac`/`javap`/`jar`); `run` und `difftest --engine midp-rt` mit der mitgelieferten
+midp-rt brauchen **JDK 17+**. `git` braucht man nur, wenn man FreeJ2ME aus dem Quelltext baut.
 
 ### Aus dem Quelltext bauen
 

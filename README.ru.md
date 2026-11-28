@@ -62,7 +62,8 @@ x86-64, Windows x86-64 и macOS (arm64 и x86-64), у каждого — кон�
 `difftest` находят его рядом с бинарником. Бинарники для macOS не подписаны: снимите
 карантин командой `xattr -d com.apple.quarantine arlecchino arlecchino-gui`. Windows и
 macOS проверяются меньше, чем Linux. Единственное требование во время работы — **JDK 11+**
-в `PATH` (`java`/`javac`/`javap`/`jar`); `git` нужен, только если вы собираете FreeJ2ME
+в `PATH` (`java`/`javac`/`javap`/`jar`); для `run` и `difftest --engine midp-rt` со встроенным
+midp-rt нужен **JDK 17+**. `git` нужен, только если вы собираете FreeJ2ME
 из исходников.
 
 ### Сборка из исходников

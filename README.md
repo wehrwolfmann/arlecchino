@@ -60,7 +60,8 @@ its licenses and a link to its source), which `run` and `difftest` find next to 
 binary. The macOS binaries are not signed: clear the quarantine flag with
 `xattr -d com.apple.quarantine arlecchino arlecchino-gui`. Windows and macOS get less
 testing than Linux. The only runtime requirement is a **JDK 11+** on `PATH`
-(`java`/`javac`/`javap`/`jar`); `git` is needed only if you build FreeJ2ME from source.
+(`java`/`javac`/`javap`/`jar`); `run` and `difftest --engine midp-rt` with the bundled
+midp-rt need **JDK 17+**. `git` is needed only if you build FreeJ2ME from source.
 
 ### Build from source
 
