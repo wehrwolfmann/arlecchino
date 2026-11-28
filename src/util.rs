@@ -5,7 +5,13 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-/// Classpath / path separator (POSIX). Mirrors Python `os.pathsep`.
+/// The separator of Java classpath entries (`-cp a<sep>b`): `;` on Windows,
+/// `:` everywhere else.
+#[cfg(windows)]
+pub const PATHSEP: &str = ";";
+/// The separator of Java classpath entries (`-cp a<sep>b`): `;` on Windows,
+/// `:` everywhere else.
+#[cfg(not(windows))]
 pub const PATHSEP: &str = ":";
 
 /// Captured result of running an external process.
