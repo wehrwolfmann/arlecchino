@@ -1,0 +1,229 @@
+name: Release binaries
+
+# Builds the programs for a published release and attaches the archives to it.
+# The release and its signed tag are made by the maintainer; this workflow only
+# reads the tag and uploads files.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag to build, e.g. v2.0.0"
+        required: true
+        type: string
+      clobber:
+        description: "Replace archives already attached to the release"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  prepare:
+    name: Check the tag
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      midp_rt: ${{ steps.version.outputs.midp_rt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+
+      - name: Match the tag against Cargo.toml
+        id: version
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$ ]] || { echo "::error::bad tag '$TAG'"; exit 1; }
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          [ "v$version" = "$TAG" ] || { echo "::error::tag $TAG, but Cargo.toml says $version"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          # Older tags lack the ASM license text that has to ship with the ASM jar.
+          if [ -f midp-rt/build.sh ] && [ -f midp-rt/lib/LICENSE-asm.txt ]; then
+            echo "midp_rt=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "midp_rt=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  midp-rt:
+    name: Build midp-rt.jar
+    needs: prepare
+    if: needs.prepare.outputs.midp_rt == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+
+      # Compiled with --release 17, so the jar runs on any JDK 17 or newer.
+      - name: Build
+        run: JAVAC="$JAVA_HOME_17_X64/bin/javac" JAR="$JAVA_HOME_17_X64/bin/jar" midp-rt/build.sh
+
+      # The LGPL runtime keeps its own folder, licenses and source pointer.
+      - name: Collect
+        run: |
+          d=dist/midp-rt
+          mkdir -p "$d/build" "$d/lib"
+          cp midp-rt/build/midp-rt.jar "$d/build/"
+          cp midp-rt/lib/asm-*.jar midp-rt/lib/LICENSE-asm.txt "$d/lib/"
+          cp midp-rt/README.md midp-rt/LICENSE midp-rt/NOTICE midp-rt/CREDITS \
+             midp-rt/COPYING midp-rt/COPYING-AL-2.0 midp-rt/COPYING-LGPL-2.1 "$d/"
+          echo "Source: https://github.com/${GITHUB_REPOSITORY}/tree/${TAG}/midp-rt" > "$d/SOURCE.txt"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: midp-rt
+          path: dist/midp-rt
+          if-no-files-found: error
+
+  build:
+    name: Build ${{ matrix.platform }}
+    needs: [prepare, midp-rt]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.midp-rt.result != 'failure' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # CLI: static musl binary, runs on any x86_64 Linux.
+          # GUI: glibc build on the oldest supported runner (glibc 2.35); it loads
+          # X11/Wayland/OpenGL and D-Bus from the system anyway, so it cannot be static.
+          - platform: linux-x86_64
+            os: ubuntu-22.04
+            cli_target: x86_64-unknown-linux-musl
+            gui_target: x86_64-unknown-linux-gnu
+            gui_features: gui,tray
+          - platform: windows-x86_64
+            os: windows-latest
+            cli_target: x86_64-pc-windows-msvc
+            gui_target: x86_64-pc-windows-msvc
+            gui_features: gui
+          - platform: macos-arm64
+            os: macos-latest
+            cli_target: aarch64-apple-darwin
+            gui_target: aarch64-apple-darwin
+            gui_features: gui
+          - platform: macos-x86_64
+            os: macos-latest
+            cli_target: x86_64-apple-darwin
+            gui_target: x86_64-apple-darwin
+            gui_features: gui
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      CLI_TARGET: ${{ matrix.cli_target }}
+      GUI_TARGET: ${{ matrix.gui_target }}
+      GUI_FEATURES: ${{ matrix.gui_features }}
+      PKG: arlecchino-${{ needs.prepare.outputs.version }}-${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+
+      - name: Install system packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends musl-tools libdbus-1-dev pkg-config
+
+      - name: Set up Rust
+        run: |
+          rustup update stable --no-self-update
+          rustup default stable
+          rustup target add "$CLI_TARGET" "$GUI_TARGET"
+
+      - name: Build the CLI
+        run: cargo build --locked --release --target "$CLI_TARGET" --bin arlecchino
+
+      - name: Build the GUI
+        run: cargo build --locked --release --target "$GUI_TARGET" --features "$GUI_FEATURES" --bin arlecchino-gui
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.midp-rt.result == 'success'
+        with:
+          name: midp-rt
+          path: ${{ env.PKG }}/midp-rt
+
+      - name: Package
+        run: |
+          exe=""; [ "$RUNNER_OS" = Windows ] && exe=.exe
+          mkdir -p "$PKG" dist
+          cp "target/$CLI_TARGET/release/arlecchino$exe" "target/$GUI_TARGET/release/arlecchino-gui$exe" "$PKG/"
+          cp README.md LICENSE NOTICE "$PKG/"
+          # Native runs only; the x86_64 macOS build is cross-compiled.
+          if [ "$CLI_TARGET" != x86_64-apple-darwin ]; then
+            "$PKG/arlecchino$exe" --version
+          fi
+          if [ "$RUNNER_OS" = Windows ]; then
+            7z a -tzip "dist/$PKG.zip" "$PKG" > /dev/null
+          else
+            tar -czf "dist/$PKG.tar.gz" "$PKG"
+          fi
+          ls -l dist
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: archive-${{ matrix.platform }}
+          path: dist/*
+          if-no-files-found: error
+
+  upload:
+    name: Attach to the release
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: archive-*
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        working-directory: dist
+        run: |
+          for f in *.tar.gz *.zip; do
+            [ -e "$f" ] || continue
+            sha256sum "$f" > "$f.sha256"
+          done
+          cat ./*.sha256
+
+      # Without "clobber", files the release already has are left alone, so a
+      # rebuild of an old release only adds the missing platforms.
+      - name: Upload
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CLOBBER: ${{ inputs.clobber }}
+        run: |
+          existing=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+          files=()
+          for f in *.tar.gz *.zip; do
+            [ -e "$f" ] || continue
+            # An archive and its checksum go together: never pair a new checksum
+            # with an old archive.
+            if [ "$CLOBBER" != true ] && grep -qxF "$f" <<< "$existing"; then
+              echo "skip $f (already attached)"
+            else
+              files+=("$f" "$f.sha256")
+            fi
+          done
+          [ ${#files[@]} -eq 0 ] && { echo "nothing to upload"; exit 0; }
+          gh release upload "$TAG" "${files[@]}" --clobber
