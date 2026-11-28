@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Read-only token; the workflow uses no secrets, so pull requests from forks run as is.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
+jobs:
+  linux:
+    name: Build and test (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # libdbus for the tray icon (ksni). The JDK 17 preinstalled on the runner
+      # lets the javac/java tests run; tests whose tools are missing print SKIP.
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libdbus-1-dev pkg-config
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Build the CLI and the jrt crate
+        run: cargo build --locked --workspace
+
+      - name: Build the GUI with the tray icon
+        run: cargo build --locked --features gui,tray
+
+      # ASM, the MIDP stub and midp-rt.jar: without them most javac/java tests
+      # skip. The decompiler engines are left out (GitHub API rate limit), so the
+      # full-pipeline test still skips.
+      - name: Install the test helpers
+        run: target/debug/arlecchino setup --only asm,midp-stub,midp-rt --no-freej2me
+
+      - name: Test
+        run: cargo test --locked --workspace --no-fail-fast
+
+  build:
+    name: Build (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Build the CLI and the jrt crate
+        run: cargo build --locked --workspace
+
+      # The tray icon (ksni) is Linux-only, so the GUI is built without it here.
+      - name: Build the GUI
+        run: cargo build --locked --features gui
