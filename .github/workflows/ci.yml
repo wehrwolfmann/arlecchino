@@ -27,12 +27,18 @@ jobs:
         with:
           persist-credentials: false
 
-      # libdbus for the tray icon (ksni). The JDK 17 preinstalled on the runner
-      # lets the javac/java tests run; tests whose tools are missing print SKIP.
+      # libdbus for the tray icon (ksni). Tests whose tools are missing print SKIP.
       - name: Install system packages
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libdbus-1-dev pkg-config
+
+      # The runner's default JDK can be newer than the bundled ASM understands
+      # ("Unsupported class file major version"), so pin the one midp-rt targets.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
@@ -47,6 +53,14 @@ jobs:
       # full-pipeline test still skips.
       - name: Install the test helpers
         run: target/debug/arlecchino setup --only asm,midp-stub,midp-rt --no-freej2me
+
+      # `setup` reports a failed download but still exits 0, and the tests that
+      # need these files would then quietly skip. Fail here instead.
+      - name: Check the test helpers
+        run: |
+          ls "$HOME"/.arlecchino/engines/asm/*.jar
+          test -s "$HOME/.arlecchino/midp-stub.jar"
+          test -f midp-rt/build/midp-rt.jar || test -f "$HOME/.arlecchino/engines/midp-rt.jar"
 
       - name: Test
         run: cargo test --locked --workspace --no-fail-fast
