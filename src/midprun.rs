@@ -319,7 +319,7 @@ pub struct WindowOpts {
 }
 
 fn pathsep_join(paths: &[PathBuf]) -> String {
-    paths.iter().map(|p| p.to_string_lossy().into_owned()).collect::<Vec<_>>().join(":")
+    paths.iter().map(|p| p.to_string_lossy().into_owned()).collect::<Vec<_>>().join(util::PATHSEP)
 }
 
 /// Build (do NOT run) the java command line for a midp-rt window session.
