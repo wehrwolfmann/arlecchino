@@ -90,3 +90,4 @@ Third-party components:
     thereafter © OW2 Consortium and the ASM project contributors. https://asm.ow2.io/
     Used by org.microemu.app.classloader for bytecode instrumentation of
     MIDlet classes. Shipped as a separate jar (not compiled into midp-rt.jar).
+    License text: lib/LICENSE-asm.txt.

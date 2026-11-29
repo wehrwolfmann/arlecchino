@@ -54,10 +54,18 @@ obfuskierten jars.
 
 ### Vorgefertigte Binärdatei (empfohlen)
 
-Eine vorgefertigte Binärdatei `arlecchino` (und `arlecchino-gui`) für Linux x86-64 liegt auf
-der Seite **GitHub Releases** des Projekts — herunterladen, `chmod +x`, starten. Ein Compiler
-ist nicht nötig. Zur Laufzeit wird nur ein **JDK 11+** im `PATH` benötigt
-(`java`/`javac`/`javap`/`jar`); `git` braucht man nur, wenn man FreeJ2ME aus dem Quelltext baut.
+Jedes Release auf der Seite **GitHub Releases** des Projekts enthält Archive für Linux
+x86-64, Windows x86-64 und macOS (arm64 und x86-64), jeweils mit einer Prüfsumme `.sha256`.
+Archiv entpacken und `arlecchino` (Kommandozeile) oder `arlecchino-gui` starten. Ein
+Compiler ist nicht nötig. `arlecchino` für Linux ist eine statische Binärdatei und läuft
+auf jeder x86-64-Distribution; `arlecchino-gui` braucht glibc 2.35 oder neuer. In den
+Archiven liegt außerdem ein fertig gebautes `midp-rt/` (LGPL 2.1, mit seinen Lizenzen und
+einem Link zum Quelltext), das `run` und `difftest` neben der Binärdatei finden. Die
+macOS-Binärdateien sind nicht signiert: das Quarantäne-Flag entfernt
+`xattr -d com.apple.quarantine arlecchino arlecchino-gui`. Windows und macOS werden
+weniger getestet als Linux. Zur Laufzeit wird nur ein **JDK 11+** im `PATH` benötigt
+(`java`/`javac`/`javap`/`jar`); `run` und `difftest --engine midp-rt` mit der mitgelieferten
+midp-rt brauchen **JDK 17+**. `git` braucht man nur, wenn man FreeJ2ME aus dem Quelltext baut.
 
 ### Aus dem Quelltext bauen
 

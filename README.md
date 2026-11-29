@@ -51,10 +51,17 @@ There are two front-ends over the same core:
 
 ### Prebuilt binary (recommended)
 
-A prebuilt `arlecchino` (and `arlecchino-gui`) binary for Linux x86-64 is provided on
-the project's **GitHub Releases** page — download it, `chmod +x`, and run. No compiler
-needed. The only runtime requirement is a **JDK 11+** on `PATH`
-(`java`/`javac`/`javap`/`jar`); `git` is needed only if you build FreeJ2ME from source.
+Each release on the project's **GitHub Releases** page has archives for Linux x86-64,
+Windows x86-64 and macOS (arm64 and x86-64), each with a `.sha256` checksum. Unpack one
+and run `arlecchino` (CLI) or `arlecchino-gui`. No compiler needed. The Linux
+`arlecchino` is a static binary that runs on any x86-64 distribution; `arlecchino-gui`
+needs glibc 2.35 or newer. The archives also hold a prebuilt `midp-rt/` (LGPL 2.1, with
+its licenses and a link to its source), which `run` and `difftest` find next to the
+binary. The macOS binaries are not signed: clear the quarantine flag with
+`xattr -d com.apple.quarantine arlecchino arlecchino-gui`. Windows and macOS get less
+testing than Linux. The only runtime requirement is a **JDK 11+** on `PATH`
+(`java`/`javac`/`javap`/`jar`); `run` and `difftest --engine midp-rt` with the bundled
+midp-rt need **JDK 17+**. `git` is needed only if you build FreeJ2ME from source.
 
 ### Build from source
 
