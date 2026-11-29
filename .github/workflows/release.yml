@@ -144,7 +144,10 @@ jobs:
         run: |
           rustup update stable --no-self-update
           rustup default stable
-          rustup target add "$CLI_TARGET" "$GUI_TARGET"
+          # The same target twice makes rustup download it twice at once and
+          # trip over its own temporary file (macos-x86_64: CLI and GUI share one).
+          rustup target add "$CLI_TARGET"
+          if [ "$GUI_TARGET" != "$CLI_TARGET" ]; then rustup target add "$GUI_TARGET"; fi
 
       - name: Build the CLI
         run: cargo build --locked --release --target "$CLI_TARGET" --bin arlecchino
