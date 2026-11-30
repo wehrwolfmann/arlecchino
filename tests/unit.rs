@@ -10,7 +10,7 @@
 
 mod common;
 
-use arlecchino::{config, difftest, diffrun, midprun, rename, semdiff};
+use arlecchino::{config, diffrun, difftest, midprun, rename, semdiff};
 use std::path::Path;
 
 // ───────────────────────────── config loading ───────────────────────────────
@@ -26,16 +26,28 @@ fn packaged_default_config_parses() {
     let (engines, src, _root) = config::load_engines(Some(&path.to_string_lossy())).unwrap();
     let names: Vec<&str> = engines.iter().map(|e| e.name.as_str()).collect();
     for want in ["vineflower", "cfr", "procyon", "jadx"] {
-        assert!(names.contains(&want), "{want} missing from the packaged default: {names:?}");
+        assert!(
+            names.contains(&want),
+            "{want} missing from the packaged default: {names:?}"
+        );
     }
     // Sporeflower comes in two editions: the native binary and the Java (Vineflower
     // fork) jar.  Both sit after the original eight, so ties keep going to those.
-    let sf = engines.iter().find(|e| e.name == "sporeflower").expect("sporeflower");
+    let sf = engines
+        .iter()
+        .find(|e| e.name == "sporeflower")
+        .expect("sporeflower");
     assert_eq!((sf.kind.as_str(), sf.type_.as_str()), ("tool", "names"));
-    let sfl = engines.iter().find(|e| e.name == "sporeflower-legacy").expect("sporeflower-legacy");
+    let sfl = engines
+        .iter()
+        .find(|e| e.name == "sporeflower-legacy")
+        .expect("sporeflower-legacy");
     assert_eq!(sfl.kind, "jar");
     let pos = |n: &str| names.iter().position(|x| *x == n).unwrap();
-    assert!(pos("sporeflower") > pos("dava") && pos("sporeflower-legacy") > pos("dava"), "{names:?}");
+    assert!(
+        pos("sporeflower") > pos("dava") && pos("sporeflower-legacy") > pos("dava"),
+        "{names:?}"
+    );
     assert!(matches!(src, config::ConfigSource::File(_)));
     let _ = std::fs::remove_dir_all(&w);
 }
@@ -69,12 +81,24 @@ fn sporeflower_normalizer_unwraps_defaultpkg_and_restores_member_names() {
     assert!(!w.join("mapping.tiny").exists() && !w.join(".sporeflower-compile.json").exists());
     let a = std::fs::read_to_string(w.join("a.java")).unwrap();
     assert!(a.starts_with("public class a extends n {"), "{a}");
-    assert!(a.contains("public int a;") && a.contains("void b() { this.a = 1; }"), "{a}");
+    assert!(
+        a.contains("public int a;") && a.contains("void b() { this.a = 1; }"),
+        "{a}"
+    );
     let g = std::fs::read_to_string(w.join("Container/G.java")).unwrap();
     assert!(!g.contains("defaultpkg"), "{g}");
-    assert!(g.contains("import javax.microedition.midlet.MIDlet;"), "{g}");
-    assert!(g.contains("a x; a y;") && g.contains("x.a = 2; x.b();"), "{g}");
-    assert!(g.contains("String s = \"field_0\";"), "string literals are left alone: {g}");
+    assert!(
+        g.contains("import javax.microedition.midlet.MIDlet;"),
+        "{g}"
+    );
+    assert!(
+        g.contains("a x; a y;") && g.contains("x.a = 2; x.b();"),
+        "{g}"
+    );
+    assert!(
+        g.contains("String s = \"field_0\";"),
+        "string literals are left alone: {g}"
+    );
     let _ = std::fs::remove_dir_all(&w);
 }
 
@@ -112,7 +136,9 @@ fn engine_argv_substitutes_jar_and_out() {
         enabled: true,
     };
     let root = Path::new("/root");
-    let argv = e.argv(Path::new("/root/in.jar"), Path::new("/root/o"), root).unwrap();
+    let argv = e
+        .argv(Path::new("/root/in.jar"), Path::new("/root/o"), root)
+        .unwrap();
     assert_eq!(argv[1], "-jar");
     assert!(argv.contains(&"/root/in.jar".to_string()), "{argv:?}");
     assert!(argv.contains(&"/root/o".to_string()), "{argv:?}");
@@ -210,7 +236,11 @@ fn collision_detector_sees_return_type_only_overload() {
 #[test]
 fn collision_detector_passes_a_clean_class() {
     let w = common::workdir("coll-clean");
-    let data = make_class("C", &[("a", "I"), ("b", "I")], &[("f", "(I)Z"), ("g", "(I)I")]);
+    let data = make_class(
+        "C",
+        &[("a", "I"), ("b", "I")],
+        &[("f", "(I)Z"), ("g", "(I)I")],
+    );
     assert!(!jar_has_collision(&w, "clean", &data, "C.class"));
     let _ = std::fs::remove_dir_all(&w);
 }
@@ -253,9 +283,21 @@ fn pack_rebuilt_jar_replaces_classes_and_keeps_resources() {
 
     let out = difftest::pack_rebuilt_jar(&src, &classes, &w.join("rebuilt.jar")).unwrap();
     let read = |n: &str| arlecchino::util::zip_read_entry(&out, n).unwrap();
-    assert_eq!(read("res/level.dat"), b"DATA", "resources must survive verbatim");
-    assert_eq!(read("Old.class"), b"NEWBYTES", "stale class must be replaced");
-    assert_eq!(read("pkg/Extra.class"), b"EXTRA", "new classes must be added");
+    assert_eq!(
+        read("res/level.dat"),
+        b"DATA",
+        "resources must survive verbatim"
+    );
+    assert_eq!(
+        read("Old.class"),
+        b"NEWBYTES",
+        "stale class must be replaced"
+    );
+    assert_eq!(
+        read("pkg/Extra.class"),
+        b"EXTRA",
+        "new classes must be added"
+    );
     assert!(String::from_utf8_lossy(&read("META-INF/MANIFEST.MF")).contains("Manifest-Version"));
     let _ = std::fs::remove_dir_all(&w);
 }
@@ -288,7 +330,11 @@ fn encode_input_rejects_an_unknown_key() {
 fn load_reverse_map_strips_the_trailing_tag() {
     let w = common::workdir("revmap");
     let m = w.join("m.txt");
-    std::fs::write(&m, "ab.c I -> c_af64044c\nab.i [I -> i_9613707b  (type-shadow)\n").unwrap();
+    std::fs::write(
+        &m,
+        "ab.c I -> c_af64044c\nab.i [I -> i_9613707b  (type-shadow)\n",
+    )
+    .unwrap();
     let rev = semdiff::load_reverse_map(Some(&m));
     assert_eq!(rev.get("c_af64044c").map(String::as_str), Some("c"));
     // the `(type-shadow)` note must not end up glued to the new name
@@ -302,8 +348,11 @@ fn load_reverse_map_strips_the_trailing_tag() {
 fn autostart_target_is_graceful_on_garbage() {
     use std::io::Write;
     let w = common::workdir("autostart");
-    let none: (Option<String>, Option<std::path::PathBuf>, Option<std::path::PathBuf>) =
-        (None, None, None);
+    let none: (
+        Option<String>,
+        Option<std::path::PathBuf>,
+        Option<std::path::PathBuf>,
+    ) = (None, None, None);
 
     // not a zip at all
     let bad = w.join("bad.jar");
@@ -317,7 +366,11 @@ fn autostart_target_is_graceful_on_garbage() {
 
     // a remote jar URL is not our business
     let remote = w.join("remote.jad");
-    std::fs::write(&remote, "MIDlet-1: X,/i.png,K\nMIDlet-Jar-URL: http://x/y.jar\n").unwrap();
+    std::fs::write(
+        &remote,
+        "MIDlet-1: X,/i.png,K\nMIDlet-Jar-URL: http://x/y.jar\n",
+    )
+    .unwrap();
     assert_eq!(midprun::autostart_target(&remote), none);
 
     // a manifest whose MIDlet-1 has no class field
@@ -327,7 +380,8 @@ fn autostart_target_is_graceful_on_garbage() {
         let mut z = zip::ZipWriter::new(f);
         let o: zip::write::FileOptions<()> = zip::write::FileOptions::default();
         z.start_file("META-INF/MANIFEST.MF", o).unwrap();
-        z.write_all(b"Manifest-Version: 1.0\r\nMIDlet-1: OnlyName,/icon.png\r\n\r\n").unwrap();
+        z.write_all(b"Manifest-Version: 1.0\r\nMIDlet-1: OnlyName,/icon.png\r\n\r\n")
+            .unwrap();
         z.finish().unwrap();
     }
     assert_eq!(midprun::autostart_target(&half), none);
@@ -354,8 +408,10 @@ fn runtime_classpath_finds_the_forks_asm_in_every_layout() {
     // any asm*.jar version is picked up, not a hard-coded one
     std::fs::remove_file(repo.join("lib").join("asm-9.8.jar")).unwrap();
     std::fs::write(repo.join("lib").join("asm-9.9.jar"), b"PK").unwrap();
-    let names: Vec<String> =
-        midprun::runtime_classpath(&jar).iter().map(|p| p.file_name().unwrap().to_string_lossy().into_owned()).collect();
+    let names: Vec<String> = midprun::runtime_classpath(&jar)
+        .iter()
+        .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
+        .collect();
     assert_eq!(names, vec!["midp-rt.jar", "asm-9.9.jar"]);
 
     // a bare jar with no repo layout around it: just the jar, no crash
@@ -373,7 +429,10 @@ fn missing_hint_says_how_to_fix_it() {
     let hint = midprun::missing_hint(&[w.join("nowhere.jar")], Some(&w.join("engines")));
     assert!(hint.contains("midp-rt.jar not found"), "{hint}");
     // it must name a concrete next step: either build the fork or point at a jar
-    assert!(hint.contains("build.sh") || hint.contains("ARLECCHINO_MIDP_RT_SRC"), "{hint}");
+    assert!(
+        hint.contains("build.sh") || hint.contains("ARLECCHINO_MIDP_RT_SRC"),
+        "{hint}"
+    );
     assert!(hint.contains("--midp-rt"), "{hint}");
     // and it must list what it actually looked at
     assert!(hint.contains("nowhere.jar"), "{hint}");

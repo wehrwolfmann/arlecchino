@@ -112,7 +112,10 @@ fn an_array_element_type_change_is_flagged() {
     javac(
         &w,
         "w_o",
-        &[("W.java", "class W { int f(){ int[] a = new int[]{1,2,3}; return a.length; } }")],
+        &[(
+            "W.java",
+            "class W { int f(){ int[] a = new int[]{1,2,3}; return a.length; } }",
+        )],
         &orig,
     );
     javac(
@@ -126,7 +129,10 @@ fn an_array_element_type_change_is_flagged() {
     );
     let res = semdiff::compare_class(&cp(&orig), &cp(&drift), "W", &BTreeMap::new())
         .expect("both sides must disassemble");
-    assert!(!res.flagged.is_empty(), "expected newarray int->char to be flagged");
+    assert!(
+        !res.flagged.is_empty(),
+        "expected newarray int->char to be flagged"
+    );
     let blob = format!("{:?}", res.flagged[0]);
     assert!(blob.contains("NewArray"), "{blob}");
     assert!(blob.contains("int") && blob.contains("char"), "{blob}");
@@ -146,13 +152,19 @@ fn a_rename_reconciled_through_the_mapping_is_not_flagged() {
     javac(
         &w,
         "r_o",
-        &[("R.java", "class R { int oldName(int x){ return x+1; } int call(){ return oldName(5); } }")],
+        &[(
+            "R.java",
+            "class R { int oldName(int x){ return x+1; } int call(){ return oldName(5); } }",
+        )],
         &orig,
     );
     javac(
         &w,
         "r_r",
-        &[("R.java", "class R { int a_123(int x){ return x+1; } int call(){ return a_123(5); } }")],
+        &[(
+            "R.java",
+            "class R { int a_123(int x){ return x+1; } int call(){ return a_123(5); } }",
+        )],
         &ren,
     );
     let mapping = w.join("map.txt");
@@ -160,13 +172,20 @@ fn a_rename_reconciled_through_the_mapping_is_not_flagged() {
 
     // WITHOUT the mapping the rename shows up — proof the fixture really differs
     let raw = semdiff::compare_class(&cp(&orig), &cp(&ren), "R", &BTreeMap::new()).unwrap();
-    assert!(!raw.flagged.is_empty(), "the fixture must differ before reconciliation");
+    assert!(
+        !raw.flagged.is_empty(),
+        "the fixture must differ before reconciliation"
+    );
 
     // WITH the mapping it is reconciled away
     let rev = semdiff::load_reverse_map(Some(&mapping));
     assert_eq!(rev.get("a_123").map(String::as_str), Some("oldName"));
     let rec = semdiff::compare_class(&cp(&orig), &cp(&ren), "R", &rev).unwrap();
-    assert!(rec.flagged.is_empty(), "a pure rename must not be flagged: {:?}", rec.flagged);
+    assert!(
+        rec.flagged.is_empty(),
+        "a pure rename must not be flagged: {:?}",
+        rec.flagged
+    );
     let _ = std::fs::remove_dir_all(&w);
 }
 
@@ -195,14 +214,17 @@ fn variant_drifts_flags_the_drift_and_ignores_the_cosmetic_change() {
         let mut z = zip::ZipWriter::new(f);
         let o: zip::write::FileOptions<()> = zip::write::FileOptions::default();
         z.start_file("W.class", o).unwrap();
-        z.write_all(&std::fs::read(cls.join("W.class")).unwrap()).unwrap();
+        z.write_all(&std::fs::read(cls.join("W.class")).unwrap())
+            .unwrap();
         z.finish().unwrap();
     }
     let api = cp(&jar);
-    let before = "public class W { public int f(){ int[] a = new int[]{1,2,3}; return a.length; } }";
+    let before =
+        "public class W { public int f(){ int[] a = new int[]{1,2,3}; return a.length; } }";
     let drifting =
         "public class W { public int f(){ Object a = new char[]{'x'}; return ((char[])a).length; } }";
-    let cosmetic = "public class W { public int f(){ int[] a; a = new int[]{1,2,3}; return a.length; } }";
+    let cosmetic =
+        "public class W { public int f(){ int[] a; a = new int[]{1,2,3}; return a.length; } }";
 
     assert!(
         semdiff::variant_drifts(&jar, before, drifting, "W.java", &api, &w.join("w1"), None),

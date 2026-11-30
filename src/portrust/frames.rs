@@ -18,27 +18,50 @@ pub fn read_png(p: &Path) -> Result<Frame, String> {
     let f = std::fs::File::open(p).map_err(|e| format!("{}: {e}", p.display()))?;
     let mut dec = png::Decoder::new(std::io::BufReader::new(f));
     dec.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
-    let mut r = dec.read_info().map_err(|e| format!("{}: {e}", p.display()))?;
-    let mut buf = vec![0u8; r.output_buffer_size().ok_or_else(|| format!("{}: image too large", p.display()))?];
-    let info = r.next_frame(&mut buf).map_err(|e| format!("{}: {e}", p.display()))?;
+    let mut r = dec
+        .read_info()
+        .map_err(|e| format!("{}: {e}", p.display()))?;
+    let mut buf = vec![
+        0u8;
+        r.output_buffer_size()
+            .ok_or_else(|| format!("{}: image too large", p.display()))?
+    ];
+    let info = r
+        .next_frame(&mut buf)
+        .map_err(|e| format!("{}: {e}", p.display()))?;
     let data = &buf[..info.buffer_size()];
     let n = (info.width * info.height) as usize;
     let rgb = match info.color_type {
         png::ColorType::Rgb => data.to_vec(),
-        png::ColorType::Rgba => (0..n).flat_map(|i| data[i * 4..i * 4 + 3].to_vec()).collect(),
+        png::ColorType::Rgba => (0..n)
+            .flat_map(|i| data[i * 4..i * 4 + 3].to_vec())
+            .collect(),
         png::ColorType::Grayscale => data.iter().flat_map(|&g| [g, g, g]).collect(),
         png::ColorType::GrayscaleAlpha => (0..n).flat_map(|i| [data[i * 2]; 3]).collect(),
-        png::ColorType::Indexed => return Err(format!("{}: palette left after expansion", p.display())),
+        png::ColorType::Indexed => {
+            return Err(format!("{}: palette left after expansion", p.display()))
+        }
     };
-    Ok(Frame { width: info.width, height: info.height, rgb })
+    Ok(Frame {
+        width: info.width,
+        height: info.height,
+        rgb,
+    })
 }
 
 /// `frame_NNNN.png` files of a directory by index.
 pub fn list_frames(dir: &Path) -> Result<BTreeMap<i64, PathBuf>, String> {
     let mut out = BTreeMap::new();
-    for e in std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?.flatten() {
+    for e in std::fs::read_dir(dir)
+        .map_err(|e| format!("{}: {e}", dir.display()))?
+        .flatten()
+    {
         let name = e.file_name().to_string_lossy().into_owned();
-        if let Some(n) = name.strip_prefix("frame_").and_then(|r| r.strip_suffix(".png")).and_then(|n| n.parse::<i64>().ok()) {
+        if let Some(n) = name
+            .strip_prefix("frame_")
+            .and_then(|r| r.strip_suffix(".png"))
+            .and_then(|n| n.parse::<i64>().ok())
+        {
             out.insert(n, e.path());
         }
     }
@@ -93,9 +116,17 @@ impl FrameDiff {
 /// Compares two frames pixel by pixel.
 pub fn compare_frames(index: i64, a: &Frame, b: &Frame) -> FrameResult {
     if a.width != b.width || a.height != b.height {
-        return FrameResult { index, differing: (a.width as u64 * a.height as u64).max(b.width as u64 * b.height as u64), bbox: None, size_mismatch: true };
+        return FrameResult {
+            index,
+            differing: (a.width as u64 * a.height as u64).max(b.width as u64 * b.height as u64),
+            bbox: None,
+            size_mismatch: true,
+        };
     }
-    let mut r = FrameResult { index, ..Default::default() };
+    let mut r = FrameResult {
+        index,
+        ..Default::default()
+    };
     for (i, (pa, pb)) in a.rgb.chunks_exact(3).zip(b.rgb.chunks_exact(3)).enumerate() {
         if pa != pb {
             r.differing += 1;
@@ -128,10 +159,19 @@ fn write_diff(path: &Path, a: &Frame, b: &Frame) -> Result<(), String> {
 }
 
 /// Compares reference frame `i` with port frame `i + offset`, for every `i` both have.
-pub fn compare_dirs(reference: &Path, port: &Path, offset: i64, diff_dir: Option<&Path>) -> Result<FrameDiff, String> {
+pub fn compare_dirs(
+    reference: &Path,
+    port: &Path,
+    offset: i64,
+    diff_dir: Option<&Path>,
+) -> Result<FrameDiff, String> {
     let rf = list_frames(reference)?;
     let pf = list_frames(port)?;
-    let mut d = FrameDiff { reference_frames: rf.len(), port_frames: pf.len(), ..Default::default() };
+    let mut d = FrameDiff {
+        reference_frames: rf.len(),
+        port_frames: pf.len(),
+        ..Default::default()
+    };
     if let Some(dd) = diff_dir {
         std::fs::create_dir_all(dd).map_err(|e| format!("{}: {e}", dd.display()))?;
     }
@@ -150,7 +190,10 @@ pub fn compare_dirs(reference: &Path, port: &Path, offset: i64, diff_dir: Option
         }
         d.frames.push(r);
     }
-    d.unmatched += pf.keys().filter(|k| !rf.contains_key(&(*k - offset))).count();
+    d.unmatched += pf
+        .keys()
+        .filter(|k| !rf.contains_key(&(*k - offset)))
+        .count();
     Ok(d)
 }
 
@@ -205,7 +248,10 @@ pub fn cmd_frame_diff(a: &FrameDiffArgs) -> i32 {
     for f in worst.iter().take(a.show) {
         match (f.size_mismatch, f.bbox) {
             (true, _) => println!("   frame {}: size differs", f.index),
-            (false, Some((x0, y0, x1, y1))) => println!("   frame {}: {} px differ in [{x0},{y0}]-[{x1},{y1}]", f.index, f.differing),
+            (false, Some((x0, y0, x1, y1))) => println!(
+                "   frame {}: {} px differ in [{x0},{y0}]-[{x1},{y1}]",
+                f.index, f.differing
+            ),
             _ => {}
         }
     }
@@ -218,7 +264,11 @@ mod tests {
 
     #[test]
     fn counts_pixels_and_box() {
-        let a = Frame { width: 3, height: 2, rgb: vec![0; 18] };
+        let a = Frame {
+            width: 3,
+            height: 2,
+            rgb: vec![0; 18],
+        };
         let mut b = a.clone();
         b.rgb[3 * 4] = 1; // (1,1)
         b.rgb[3 * 2 + 2] = 9; // (2,0)

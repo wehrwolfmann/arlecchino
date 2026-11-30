@@ -182,7 +182,10 @@ impl ArlApp {
         }
         let dir = PathBuf::from(self.norm_dir.clone());
         let moved = normalize::normalize_jadx(&dir, true);
-        self.append_log(&format!("normalize: moved {moved} file(s) out of defpackage in {}", dir.display()));
+        self.append_log(&format!(
+            "normalize: moved {moved} file(s) out of defpackage in {}",
+            dir.display()
+        ));
         ctx.request_repaint();
     }
 
@@ -265,10 +268,7 @@ impl eframe::App for ArlApp {
                     .stick_to_bottom(true)
                     .show(ui, |ui| {
                         let text = self.log.lock().map(|l| l.clone()).unwrap_or_default();
-                        ui.add(
-                            egui::Label::new(egui::RichText::new(text).monospace())
-                                .wrap(),
-                        );
+                        ui.add(egui::Label::new(egui::RichText::new(text).monospace()).wrap());
                     });
             });
 
@@ -348,7 +348,12 @@ impl ArlApp {
                 .add_enabled(enabled, egui::Button::new(t("run_decompile")))
                 .clicked()
             {
-                let mut args = vec!["decompile".to_string(), self.jar.clone(), "-o".into(), self.out.clone()];
+                let mut args = vec![
+                    "decompile".to_string(),
+                    self.jar.clone(),
+                    "-o".into(),
+                    self.out.clone(),
+                ];
                 if !self.classpath.trim().is_empty() {
                     args.push("--classpath".into());
                     args.push(self.classpath.clone());
@@ -516,8 +521,22 @@ fn resolve_cli_binary() -> PathBuf {
 fn browse_path(dir: bool) -> Option<String> {
     use std::process::Command;
     for (bin, args) in [
-        ("kdialog", if dir { vec!["--getexistingdirectory", "."] } else { vec!["--getopenfilename", "."] }),
-        ("zenity", if dir { vec!["--file-selection", "--directory"] } else { vec!["--file-selection"] }),
+        (
+            "kdialog",
+            if dir {
+                vec!["--getexistingdirectory", "."]
+            } else {
+                vec!["--getopenfilename", "."]
+            },
+        ),
+        (
+            "zenity",
+            if dir {
+                vec!["--file-selection", "--directory"]
+            } else {
+                vec!["--file-selection"]
+            },
+        ),
     ] {
         if let Ok(out) = Command::new(bin).args(&args).output() {
             if out.status.success() {

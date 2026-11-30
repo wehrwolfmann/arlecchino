@@ -50,11 +50,66 @@ pub trait Backend {
     fn fill_rect(&mut self, to: Target, st: &State, x: i32, y: i32, w: i32, h: i32) {}
     fn draw_rect(&mut self, to: Target, st: &State, x: i32, y: i32, w: i32, h: i32) {}
     fn draw_line(&mut self, to: Target, st: &State, x1: i32, y1: i32, x2: i32, y2: i32) {}
-    fn fill_round_rect(&mut self, to: Target, st: &State, x: i32, y: i32, w: i32, h: i32, arc_w: i32, arc_h: i32) {}
-    fn draw_round_rect(&mut self, to: Target, st: &State, x: i32, y: i32, w: i32, h: i32, arc_w: i32, arc_h: i32) {}
-    fn fill_arc(&mut self, to: Target, st: &State, x: i32, y: i32, w: i32, h: i32, start: i32, arc: i32) {}
-    fn draw_arc(&mut self, to: Target, st: &State, x: i32, y: i32, w: i32, h: i32, start: i32, arc: i32) {}
-    fn fill_triangle(&mut self, to: Target, st: &State, x1: i32, y1: i32, x2: i32, y2: i32, x3: i32, y3: i32) {}
+    fn fill_round_rect(
+        &mut self,
+        to: Target,
+        st: &State,
+        x: i32,
+        y: i32,
+        w: i32,
+        h: i32,
+        arc_w: i32,
+        arc_h: i32,
+    ) {
+    }
+    fn draw_round_rect(
+        &mut self,
+        to: Target,
+        st: &State,
+        x: i32,
+        y: i32,
+        w: i32,
+        h: i32,
+        arc_w: i32,
+        arc_h: i32,
+    ) {
+    }
+    fn fill_arc(
+        &mut self,
+        to: Target,
+        st: &State,
+        x: i32,
+        y: i32,
+        w: i32,
+        h: i32,
+        start: i32,
+        arc: i32,
+    ) {
+    }
+    fn draw_arc(
+        &mut self,
+        to: Target,
+        st: &State,
+        x: i32,
+        y: i32,
+        w: i32,
+        h: i32,
+        start: i32,
+        arc: i32,
+    ) {
+    }
+    fn fill_triangle(
+        &mut self,
+        to: Target,
+        st: &State,
+        x1: i32,
+        y1: i32,
+        x2: i32,
+        y2: i32,
+        x3: i32,
+        y3: i32,
+    ) {
+    }
     fn draw_image(&mut self, to: Target, st: &State, image: i32, x: i32, y: i32, anchor: i32) {}
     fn draw_region(
         &mut self,

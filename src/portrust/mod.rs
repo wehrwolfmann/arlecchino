@@ -43,11 +43,16 @@ const JAVAC_EXPORTS: &[&str] = &[
 ];
 
 fn export_args() -> Vec<String> {
-    JAVAC_EXPORTS.iter().flat_map(|e| ["--add-exports".to_string(), e.to_string()]).collect()
+    JAVAC_EXPORTS
+        .iter()
+        .flat_map(|e| ["--add-exports".to_string(), e.to_string()])
+        .collect()
 }
 
 fn helper_dir() -> PathBuf {
-    crate::midp_stub::arlecchino_home().join("helpers").join("port-rust")
+    crate::midp_stub::arlecchino_home()
+        .join("helpers")
+        .join("port-rust")
 }
 
 /// Compiles the AST helper into `~/.arlecchino/helpers/port-rust` (again only when
@@ -61,7 +66,9 @@ pub fn ensure_ast_helper() -> Result<PathBuf, String> {
     let dir = helper_dir();
     let is_fresh = |d: &Path| {
         d.join(format!("{AST_DUMP_CLASS}.class")).exists()
-            && std::fs::read_to_string(d.join(format!("{AST_DUMP_CLASS}.java"))).map(|s| s == AST_DUMP_SOURCE).unwrap_or(false)
+            && std::fs::read_to_string(d.join(format!("{AST_DUMP_CLASS}.java")))
+                .map(|s| s == AST_DUMP_SOURCE)
+                .unwrap_or(false)
     };
     if is_fresh(&dir) {
         return Ok(dir);
@@ -72,13 +79,25 @@ pub fn ensure_ast_helper() -> Result<PathBuf, String> {
     std::fs::create_dir_all(&build).map_err(|e| format!("{}: {e}", build.display()))?;
     let src = build.join(format!("{AST_DUMP_CLASS}.java"));
     std::fs::write(&src, AST_DUMP_SOURCE).map_err(|e| format!("{}: {e}", src.display()))?;
-    let mut argv = vec![util::tool("ARLECCHINO_JAVAC", "javac"), "-nowarn".into(), "-proc:none".into()];
+    let mut argv = vec![
+        util::tool("ARLECCHINO_JAVAC", "javac"),
+        "-nowarn".into(),
+        "-proc:none".into(),
+    ];
     argv.extend(export_args());
-    argv.extend(["-d".into(), build.to_string_lossy().into_owned(), src.to_string_lossy().into_owned()]);
+    argv.extend([
+        "-d".into(),
+        build.to_string_lossy().into_owned(),
+        src.to_string_lossy().into_owned(),
+    ]);
     let r = util::run_capture_in(&argv, Some(Duration::from_secs(300)), Some(&build));
     if !(r.success() && is_fresh(&build)) {
         let _ = std::fs::remove_dir_all(&build);
-        return Err(format!("javac of the AST helper failed: {}{}", r.stderr.trim(), r.spawn_err.unwrap_or_default()));
+        return Err(format!(
+            "javac of the AST helper failed: {}{}",
+            r.stderr.trim(),
+            r.spawn_err.unwrap_or_default()
+        ));
     }
     if is_fresh(&dir) {
         // another process finished first
@@ -101,7 +120,9 @@ pub fn java_sources(dir: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     let mut stack = vec![dir.to_path_buf()];
     while let Some(d) = stack.pop() {
-        let Ok(rd) = std::fs::read_dir(&d) else { continue };
+        let Ok(rd) = std::fs::read_dir(&d) else {
+            continue;
+        };
         for e in rd.flatten() {
             let p = e.path();
             if p.is_dir() {
@@ -117,18 +138,34 @@ pub fn java_sources(dir: &Path) -> Vec<PathBuf> {
 
 /// Runs the helper over `sources` and returns the parsed AST.  javac errors in the
 /// tree are reported but not fatal: the helper writes what it attributed.
-pub fn dump_ast(sources: &[PathBuf], classpath: &str, json_out: &Path) -> Result<(serde_json::Value, usize), String> {
+pub fn dump_ast(
+    sources: &[PathBuf],
+    classpath: &str,
+    json_out: &Path,
+) -> Result<(serde_json::Value, usize), String> {
     let helper = ensure_ast_helper()?;
     let mut argv = vec![util::tool("ARLECCHINO_JAVA", "java")];
     argv.extend(export_args());
-    argv.extend(["-cp".into(), helper.to_string_lossy().into_owned(), AST_DUMP_CLASS.into()]);
-    argv.push(if classpath.is_empty() { ".".into() } else { classpath.to_string() });
+    argv.extend([
+        "-cp".into(),
+        helper.to_string_lossy().into_owned(),
+        AST_DUMP_CLASS.into(),
+    ]);
+    argv.push(if classpath.is_empty() {
+        ".".into()
+    } else {
+        classpath.to_string()
+    });
     argv.push(json_out.to_string_lossy().into_owned());
     argv.extend(sources.iter().map(|p| p.to_string_lossy().into_owned()));
     let r = util::run_capture_in(&argv, Some(Duration::from_secs(900)), json_out.parent());
     let javac_errors = r.stderr.lines().filter(|l| l.contains("error:")).count();
     if !json_out.exists() {
-        return Err(format!("the AST helper wrote nothing: {}{}", r.stderr.trim(), r.spawn_err.unwrap_or_default()));
+        return Err(format!(
+            "the AST helper wrote nothing: {}{}",
+            r.stderr.trim(),
+            r.spawn_err.unwrap_or_default()
+        ));
     }
     let text = std::fs::read_to_string(json_out).map_err(|e| e.to_string())?;
     let ast = serde_json::from_str(&text).map_err(|e| format!("{}: {e}", json_out.display()))?;
@@ -161,10 +198,17 @@ pub fn read_maps(paths: &[PathBuf]) -> Result<Vec<names::MapClass>, String> {
 
 /// Inline-table body of the `jrt` dependency for a generated `Cargo.toml`.
 pub fn jrt_dependency(explicit: Option<&Path>) -> String {
-    let local = explicit.map(Path::to_path_buf).unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("jrt"));
+    let local = explicit
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("jrt"));
     if local.join("Cargo.toml").exists() {
         let p = util::absolutize(&local);
-        format!("path = \"{}\"", p.to_string_lossy().replace('\\', "\\\\").replace('"', "\\\""))
+        format!(
+            "path = \"{}\"",
+            p.to_string_lossy()
+                .replace('\\', "\\\\")
+                .replace('"', "\\\"")
+        )
     } else {
         format!("git = \"{JRT_REPOSITORY}\"")
     }
@@ -218,8 +262,20 @@ pub fn translate(t: &Translation) -> Result<Translated, String> {
     let maps = read_maps(&t.maps)?;
     let map = names::NameMap::resolve(&maps, &gen::input_classes(&ast));
     let api = gen::ApiTable::parse(&t.api_table);
-    let outcome = gen::generate(&ast, &api, &map, &crate_dir, &t.crate_name, &t.jrt_dependency)?;
-    Ok(Translated { outcome, javac_errors, map_applied: map.applied, map_warnings: map.warnings.clone() })
+    let outcome = gen::generate(
+        &ast,
+        &api,
+        &map,
+        &crate_dir,
+        &t.crate_name,
+        &t.jrt_dependency,
+    )?;
+    Ok(Translated {
+        outcome,
+        javac_errors,
+        map_applied: map.applied,
+        map_warnings: map.warnings.clone(),
+    })
 }
 
 #[derive(clap::Args)]
@@ -267,26 +323,49 @@ pub fn cmd_port_rust(a: &PortRustArgs) -> i32 {
         None => out.join("merged"),
     };
     if !sources.is_dir() {
-        println!("port-rust: {} is not a directory — run `arlecchino decompile` first or pass --src", sources.display());
+        println!(
+            "port-rust: {} is not a directory — run `arlecchino decompile` first or pass --src",
+            sources.display()
+        );
         return 2;
     }
-    let crate_dir = a.crate_dir.as_deref().map(|d| util::absolutize(&util::expanduser(d))).unwrap_or_else(|| out.join("rust"));
-    let crate_name = a.crate_name.clone().map(|n| crate_name_from(&n)).unwrap_or_else(|| {
-        let jar = util::read_text_lossy(&out.join("report.json"))
-            .ok()
-            .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
-            .and_then(|v| v.get("jar").and_then(|j| j.as_str()).map(str::to_string));
-        let stem = jar
-            .as_deref()
-            .and_then(|j| Path::new(j).file_stem().map(|s| s.to_string_lossy().into_owned()))
-            .or_else(|| sources.parent().and_then(|p| p.file_name()).map(|s| s.to_string_lossy().into_owned()))
-            .unwrap_or_else(|| "port".into());
-        crate_name_from(&stem)
-    });
+    let crate_dir = a
+        .crate_dir
+        .as_deref()
+        .map(|d| util::absolutize(&util::expanduser(d)))
+        .unwrap_or_else(|| out.join("rust"));
+    let crate_name = a
+        .crate_name
+        .clone()
+        .map(|n| crate_name_from(&n))
+        .unwrap_or_else(|| {
+            let jar = util::read_text_lossy(&out.join("report.json"))
+                .ok()
+                .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+                .and_then(|v| v.get("jar").and_then(|j| j.as_str()).map(str::to_string));
+            let stem = jar
+                .as_deref()
+                .and_then(|j| {
+                    Path::new(j)
+                        .file_stem()
+                        .map(|s| s.to_string_lossy().into_owned())
+                })
+                .or_else(|| {
+                    sources
+                        .parent()
+                        .and_then(|p| p.file_name())
+                        .map(|s| s.to_string_lossy().into_owned())
+                })
+                .unwrap_or_else(|| "port".into());
+            crate_name_from(&stem)
+        });
     let classpath = a
         .classpath
         .clone()
-        .or_else(|| crate::emulate::find_freej2me(a.midp_stub.as_deref(), None).map(|p| p.to_string_lossy().into_owned()))
+        .or_else(|| {
+            crate::emulate::find_freej2me(a.midp_stub.as_deref(), None)
+                .map(|p| p.to_string_lossy().into_owned())
+        })
         .or_else(|| crate::midp_stub::stub_jar().map(|p| p.to_string_lossy().into_owned()))
         .unwrap_or_default();
     if classpath.is_empty() {
@@ -333,11 +412,22 @@ pub fn cmd_port_rust(a: &PortRustArgs) -> i32 {
         r.javac_errors
     );
     if !t.maps.is_empty() {
-        println!("port-rust: name map: {} entries applied, {} not matched", r.map_applied, r.map_warnings.len());
+        println!(
+            "port-rust: name map: {} entries applied, {} not matched",
+            r.map_applied,
+            r.map_warnings.len()
+        );
     }
-    println!("port-rust: crate {} written to {} (build it with `cargo build`; report.txt, residue.json)", t.crate_name, crate_dir.display());
+    println!(
+        "port-rust: crate {} written to {} (build it with `cargo build`; report.txt, residue.json)",
+        t.crate_name,
+        crate_dir.display()
+    );
     if a.strict && st.todo_sites > 0 {
-        println!("port-rust: --strict: {} construct(s) left untranslated", st.todo_sites);
+        println!(
+            "port-rust: --strict: {} construct(s) left untranslated",
+            st.todo_sites
+        );
         return 1;
     }
     0
@@ -361,7 +451,8 @@ pub struct TraceDiffArgs {
 }
 
 pub fn cmd_trace_diff(a: &TraceDiffArgs) -> i32 {
-    let read = |p: &str| util::read_text_lossy(&util::expanduser(p)).map_err(|e| format!("{p}: {e}"));
+    let read =
+        |p: &str| util::read_text_lossy(&util::expanduser(p)).map_err(|e| format!("{p}: {e}"));
     let (reference, port) = match (read(&a.reference), read(&a.port)) {
         (Ok(r), Ok(p)) => (r, p),
         (Err(e), _) | (_, Err(e)) => {
@@ -393,7 +484,10 @@ mod tests {
 
     #[test]
     fn crate_names() {
-        assert_eq!(crate_name_from("Synth Midlet_240x320"), "synth-midlet-240x320");
+        assert_eq!(
+            crate_name_from("Synth Midlet_240x320"),
+            "synth-midlet-240x320"
+        );
         assert_eq!(crate_name_from("3d"), "port-3d");
         assert_eq!(crate_name_from("!!"), "port");
     }

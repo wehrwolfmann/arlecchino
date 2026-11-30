@@ -116,10 +116,23 @@ fn two_runs_with_the_same_tick_scenario_are_byte_identical() {
     assert_eq!(b.code, Some(0), "run b failed: {}", b.stderr);
     assert!(!a.trace.is_empty(), "no trace written");
     let frames = a.trace.lines().filter(|l| l.starts_with("F ")).count();
-    assert_eq!(frames, TICKS, "exactly --ticks frame boundaries must be traced");
-    assert!(a.trace == b.trace, "the traces of two identical tick runs differ");
-    assert!(!a.index.is_empty() && a.index == b.index, "the frame indexes differ");
-    assert_eq!(a.index.matches("\"sha256\"").count(), TICKS, "one captured frame per tick");
+    assert_eq!(
+        frames, TICKS,
+        "exactly --ticks frame boundaries must be traced"
+    );
+    assert!(
+        a.trace == b.trace,
+        "the traces of two identical tick runs differ"
+    );
+    assert!(
+        !a.index.is_empty() && a.index == b.index,
+        "the frame indexes differ"
+    );
+    assert_eq!(
+        a.index.matches("\"sha256\"").count(),
+        TICKS,
+        "one captured frame per tick"
+    );
     let _ = std::fs::remove_dir_all(&f.work);
 }
 
@@ -133,18 +146,37 @@ fn the_press_is_seen_by_the_game_exactly_on_its_tick() {
     assert_eq!(r.code, Some(0), "run failed: {}", r.stderr);
     // delivery: right after its frame boundary, before the frame is drawn
     let press = frame_block(&r.trace, PRESS_TICK);
-    assert_eq!(press.first().copied(), Some(format!("keyPressed {KEY_NUM5}").as_str()), "{press:?}");
+    assert_eq!(
+        press.first().copied(),
+        Some(format!("keyPressed {KEY_NUM5}").as_str()),
+        "{press:?}"
+    );
     let release = frame_block(&r.trace, RELEASE_TICK);
-    assert_eq!(release.first().copied(), Some(format!("keyReleased {KEY_NUM5}").as_str()));
-    assert_eq!(r.trace.lines().filter(|l| l.starts_with("keyPressed ")).count(), 1);
+    assert_eq!(
+        release.first().copied(),
+        Some(format!("keyReleased {KEY_NUM5}").as_str())
+    );
+    assert_eq!(
+        r.trace
+            .lines()
+            .filter(|l| l.starts_with("keyPressed "))
+            .count(),
+        1
+    );
     // the game's own view: no press before PRESS_TICK, then "seen on paint PRESS_TICK"
     let seen = format!("fillRect {PRESS_TICK} 0 1 1");
     for n in 0..TICKS {
         let block = frame_block(&r.trace, n);
         if n < PRESS_TICK {
-            assert!(block.contains(&"fillRect -1 0 1 1"), "frame {n} already saw a press: {block:?}");
+            assert!(
+                block.contains(&"fillRect -1 0 1 1"),
+                "frame {n} already saw a press: {block:?}"
+            );
         } else {
-            assert!(block.contains(&seen.as_str()), "frame {n} does not show the press of tick {PRESS_TICK}");
+            assert!(
+                block.contains(&seen.as_str()),
+                "frame {n} does not show the press of tick {PRESS_TICK}"
+            );
         }
     }
     let _ = std::fs::remove_dir_all(&f.work);
@@ -157,9 +189,22 @@ fn a_wall_clock_scenario_is_refused_in_tick_mode() {
         Err(e) => return common::skip(&e),
     };
     let p = f.work.join("tms.json");
-    std::fs::write(&p, "[{\"t_ms\": 300, \"key\": \"NUM5\", \"action\": \"tap\"}]").unwrap();
+    std::fs::write(
+        &p,
+        "[{\"t_ms\": 300, \"key\": \"NUM5\", \"action\": \"tap\"}]",
+    )
+    .unwrap();
     let r = run(&f, "tms", &p);
-    assert_eq!(r.code, Some(2), "a t_ms scenario must be rejected: {}", r.stderr);
-    assert!(r.stderr.contains("tick"), "the error must name the tick field: {}", r.stderr);
+    assert_eq!(
+        r.code,
+        Some(2),
+        "a t_ms scenario must be rejected: {}",
+        r.stderr
+    );
+    assert!(
+        r.stderr.contains("tick"),
+        "the error must name the tick field: {}",
+        r.stderr
+    );
     let _ = std::fs::remove_dir_all(&f.work);
 }

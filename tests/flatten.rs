@@ -26,7 +26,10 @@ fn fixture_is_genuinely_cross_package() {
     assert!(ents.contains("Container/App.class"), "{ents:?}");
     assert!(ents.contains("Lib.class"), "{ents:?}");
     let mf = common::jar_manifest(&jar);
-    assert!(mf.contains("MIDlet-1: Demo,/icon.png,Container.App"), "{mf}");
+    assert!(
+        mf.contains("MIDlet-1: Demo,/icon.png,Container.App"),
+        "{mf}"
+    );
     let _ = std::fs::remove_dir_all(&w);
 }
 
@@ -40,10 +43,18 @@ fn without_flatten_a_named_class_cannot_name_a_default_package_type() {
     let (jar2, mapping) = rename::maybe_rename(&jar, &w.join("_rn_off"), None, "on", None, false);
     assert_ne!(jar2, jar, "the renamer produced no new jar");
     let ents = common::jar_entries(&jar2);
-    assert!(ents.contains("Container/App.class"), "without the flag App must stay named-package");
+    assert!(
+        ents.contains("Container/App.class"),
+        "without the flag App must stay named-package"
+    );
     assert!(ents.contains("Lib.class"));
-    let mtext = mapping.map(|m| std::fs::read_to_string(m).unwrap()).unwrap_or_default();
-    assert!(!mtext.contains("(flatten-package)"), "the flatten note must be absent:\n{mtext}");
+    let mtext = mapping
+        .map(|m| std::fs::read_to_string(m).unwrap())
+        .unwrap_or_default();
+    assert!(
+        !mtext.contains("(flatten-package)"),
+        "the flatten note must be absent:\n{mtext}"
+    );
 
     // A `Container.App` source naming the default-package `Lib` cannot compile: there
     // is no syntax for it.  This is the error --flatten-packages exists to remove.
@@ -53,7 +64,10 @@ fn without_flatten_a_named_class_cannot_name_a_default_package_type() {
                \x20   int run() { return this.lib.get() + 1; }\n\
                }\n";
     let errs = common::compile_source_isolated(bad, "Container/App.java", &jar2, &w.join("off"));
-    assert!(errs > 0, "a named-package class naming a default-package type must NOT compile");
+    assert!(
+        errs > 0,
+        "a named-package class naming a default-package type must NOT compile"
+    );
     let _ = std::fs::remove_dir_all(&w);
 }
 
@@ -69,17 +83,30 @@ fn with_flatten_the_cross_package_error_is_gone() {
     let ents = common::jar_entries(&jar2);
     // the jar path follows the new internal name; the named package is gone
     assert!(ents.contains("App.class"), "{ents:?}");
-    assert!(!ents.contains("Container/App.class"), "App must be flattened to the default package");
+    assert!(
+        !ents.contains("Container/App.class"),
+        "App must be flattened to the default package"
+    );
     assert!(ents.contains("Lib.class"));
     // round-trip set intact: both classes still present, nothing lost or duplicated
-    assert_eq!(ents.iter().filter(|e| e.ends_with(".class")).count(), 2, "{ents:?}");
+    assert_eq!(
+        ents.iter().filter(|e| e.ends_with(".class")).count(),
+        2,
+        "{ents:?}"
+    );
 
     let mtext = std::fs::read_to_string(mapping.expect("mapping")).unwrap();
-    assert!(mtext.contains("Container/App -> App  (flatten-package)"), "{mtext}");
+    assert!(
+        mtext.contains("Container/App -> App  (flatten-package)"),
+        "{mtext}"
+    );
 
     // the manifest entry class is rewritten from the dotted FQN to the simple name
     let mf = common::jar_manifest(&jar2);
-    assert!(!mf.contains("Container.App"), "manifest entry class not flattened:\n{mf}");
+    assert!(
+        !mf.contains("Container.App"),
+        "manifest entry class not flattened:\n{mf}"
+    );
     assert!(mf.contains("MIDlet-1: Demo,/icon.png,App"), "{mf}");
 
     // and now a default-package App naming its sibling Lib compiles with 0 errors
@@ -88,7 +115,10 @@ fn with_flatten_the_cross_package_error_is_gone() {
                 \x20   int run() { return this.lib.get() + 1; }\n\
                 }\n";
     let errs = common::compile_source_isolated(good, "App.java", &jar2, &w.join("on"));
-    assert_eq!(errs, 0, "a default-package class naming a sibling default-package type must compile");
+    assert_eq!(
+        errs, 0,
+        "a default-package class naming a sibling default-package type must compile"
+    );
     let _ = std::fs::remove_dir_all(&w);
 }
 
@@ -113,6 +143,10 @@ fn flatten_naming_is_deterministic_and_collision_safe() {
     let t2 = notes(m2);
     assert_eq!(t1, t2, "flatten mapping must be deterministic");
     // this fixture has no simple-name clash, so no disambiguation suffix may appear
-    assert_eq!(t1, vec!["Container/App -> App  (flatten-package)".to_string()], "{t1:?}");
+    assert_eq!(
+        t1,
+        vec!["Container/App -> App  (flatten-package)".to_string()],
+        "{t1:?}"
+    );
     let _ = std::fs::remove_dir_all(&w);
 }

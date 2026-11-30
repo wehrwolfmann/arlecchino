@@ -30,7 +30,7 @@
 //!   `--no-instrument` (the fork's own flag) is kept only as an escape hatch.
 
 use crate::config::engines_root_default;
-use crate::diffrun::{FrameRecord, HeadlessResult, RunOpts, which, InputEvent};
+use crate::diffrun::{which, FrameRecord, HeadlessResult, InputEvent, RunOpts};
 use crate::util;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -38,7 +38,10 @@ use std::time::Duration;
 
 /// Directory of the running binary (for the "next to itself" lookup).
 fn exe_dir() -> Option<PathBuf> {
-    std::env::current_exe().ok()?.parent().map(|p| p.to_path_buf())
+    std::env::current_exe()
+        .ok()?
+        .parent()
+        .map(|p| p.to_path_buf())
 }
 
 /// Name of the subdirectory with the fork's sources (the `midp-rt/` subtree, LGPL 2.1).
@@ -71,7 +74,9 @@ pub fn midp_rt_repos(root: Option<&Path>) -> Vec<PathBuf> {
             push(util::expanduser(&v));
         }
     }
-    let engines = root.map(|r| r.to_path_buf()).unwrap_or_else(engines_root_default);
+    let engines = root
+        .map(|r| r.to_path_buf())
+        .unwrap_or_else(engines_root_default);
     push(engines.join(REPO_DIRNAME));
     if let Some(dir) = exe_dir() {
         // the binary's directory itself plus a few ancestors: `target/release/arlecchino`
@@ -93,7 +98,9 @@ pub fn midp_rt_repos(root: Option<&Path>) -> Vec<PathBuf> {
 
 /// The first fork checkout that really has `build.sh`.
 pub fn midp_rt_repo(root: Option<&Path>) -> Option<PathBuf> {
-    midp_rt_repos(root).into_iter().find(|r| r.join("build.sh").is_file())
+    midp_rt_repos(root)
+        .into_iter()
+        .find(|r| r.join("build.sh").is_file())
 }
 
 /// All places where a BUILT `midp-rt.jar` is looked for (in the same order as checkouts:
@@ -110,7 +117,9 @@ pub fn midp_rt_jar_candidates(root: Option<&Path>) -> Vec<PathBuf> {
             push(util::expanduser(&v));
         }
     }
-    let engines = root.map(|r| r.to_path_buf()).unwrap_or_else(engines_root_default);
+    let engines = root
+        .map(|r| r.to_path_buf())
+        .unwrap_or_else(engines_root_default);
     push(engines.join(JAR_NAME));
     if let Some(dir) = exe_dir() {
         push(dir.join(JAR_NAME));
@@ -153,7 +162,8 @@ pub fn missing_hint(checked: &[PathBuf], root: Option<&Path>) -> String {
             );
         }
     }
-    lines.push("or point at an existing jar with --midp-rt PATH / $ARLECCHINO_MIDP_RT.".to_string());
+    lines
+        .push("or point at an existing jar with --midp-rt PATH / $ARLECCHINO_MIDP_RT.".to_string());
     let checked: Vec<PathBuf> = if checked.is_empty() {
         midp_rt_jar_candidates(root)
     } else {
@@ -161,7 +171,11 @@ pub fn missing_hint(checked: &[PathBuf], root: Option<&Path>) -> String {
     };
     lines.push(
         "checked: ".to_string()
-            + &checked.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join(", "),
+            + &checked
+                .iter()
+                .map(|p| p.display().to_string())
+                .collect::<Vec<_>>()
+                .join(", "),
     );
     lines.join("\n")
 }
@@ -178,7 +192,9 @@ pub fn find_midp_rt(explicit: Option<&str>, root: Option<&Path>) -> Option<PathB
             return Some(p);
         }
     }
-    midp_rt_jar_candidates(root).into_iter().find(|cand| cand.exists())
+    midp_rt_jar_candidates(root)
+        .into_iter()
+        .find(|cand| cand.exists())
 }
 
 /// midp-rt.jar plus the ASM jar(s) its MIDlet instrumentation needs
@@ -187,7 +203,10 @@ pub fn runtime_classpath(midp_rt: &Path) -> Vec<PathBuf> {
     let mut cp = vec![midp_rt.to_path_buf()];
     let dirs = [
         // checkout layout: build/midp-rt.jar next to ../lib/asm-*.jar
-        midp_rt.parent().and_then(|p| p.parent()).map(|p| p.join("lib")),
+        midp_rt
+            .parent()
+            .and_then(|p| p.parent())
+            .map(|p| p.join("lib")),
         // install layout: midp-rt.jar next to lib/asm-*.jar
         midp_rt.parent().map(|p| p.join("lib")),
         // everything piled into one directory
@@ -319,7 +338,11 @@ pub struct WindowOpts {
 }
 
 fn pathsep_join(paths: &[PathBuf]) -> String {
-    paths.iter().map(|p| p.to_string_lossy().into_owned()).collect::<Vec<_>>().join(util::PATHSEP)
+    paths
+        .iter()
+        .map(|p| p.to_string_lossy().into_owned())
+        .collect::<Vec<_>>()
+        .join(util::PATHSEP)
 }
 
 /// Build (do NOT run) the java command line for a midp-rt window session.
@@ -493,8 +516,11 @@ pub fn run_headless_midp_rt_sized(
     if let Some(ev) = inputs {
         if !ev.is_empty() {
             let f = out_dir.join("inputs.json");
-            std::fs::write(&f, serde_json::to_string(ev).unwrap_or_else(|_| "[]".into()))
-                .map_err(|e| e.to_string())?;
+            std::fs::write(
+                &f,
+                serde_json::to_string(ev).unwrap_or_else(|_| "[]".into()),
+            )
+            .map_err(|e| e.to_string())?;
             inputs_file = Some(f);
         }
     }
@@ -531,7 +557,14 @@ pub fn run_headless_midp_rt_sized(
 
     let index = out_dir.join("index.json");
     if !res.success() || !index.exists() {
-        let tail: String = combined.chars().rev().take(800).collect::<String>().chars().rev().collect();
+        let tail: String = combined
+            .chars()
+            .rev()
+            .take(800)
+            .collect::<String>()
+            .chars()
+            .rev()
+            .collect();
         return Err(format!(
             "midp-rt headless run failed (exit {}, index.json {}): {}\n{}",
             res.status.unwrap_or(-1),
@@ -541,8 +574,9 @@ pub fn run_headless_midp_rt_sized(
         ));
     }
 
-    let data: serde_json::Value = serde_json::from_str(&util::read_text_lossy(&index).unwrap_or_default())
-        .map_err(|e| format!("bad index.json: {e}"))?;
+    let data: serde_json::Value =
+        serde_json::from_str(&util::read_text_lossy(&index).unwrap_or_default())
+            .map_err(|e| format!("bad index.json: {e}"))?;
     let mut result = HeadlessResult {
         frames: Vec::new(),
         stderr_log: stderr_path.to_string_lossy().into_owned(),
@@ -552,8 +586,16 @@ pub fn run_headless_midp_rt_sized(
         for f in arr {
             result.frames.push(FrameRecord {
                 index: f.get("index").and_then(|v| v.as_i64()).unwrap_or(0),
-                file: f.get("file").and_then(|v| v.as_str()).unwrap_or("").to_string(),
-                sha256: f.get("sha256").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+                file: f
+                    .get("file")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string(),
+                sha256: f
+                    .get("sha256")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .to_string(),
                 width: f.get("width").and_then(|v| v.as_i64()).unwrap_or(0),
                 height: f.get("height").and_then(|v| v.as_i64()).unwrap_or(0),
                 blank: f.get("blank").and_then(|v| v.as_bool()).unwrap_or(false),
@@ -572,8 +614,14 @@ pub fn run_headless_midp_rt_sized(
 /// the user; `allods-renderer` has to be started beforehand.
 pub fn run_midlet(game: &Path, midp_rt: &Path, o: &WindowOpts) -> i32 {
     let argv = build_run_argv(game, midp_rt, o);
-    if argv.last().map(|s| s == &game.to_string_lossy()).unwrap_or(false) {
-        println!("  (no MIDlet-1 in manifest/jad — opening the runtime Launcher; press Start there)");
+    if argv
+        .last()
+        .map(|s| s == &game.to_string_lossy())
+        .unwrap_or(false)
+    {
+        println!(
+            "  (no MIDlet-1 in manifest/jad — opening the runtime Launcher; press Start there)"
+        );
     }
     if let Ok(sock) = std::env::var("ALLODS_SHELL_SOCKET") {
         if !sock.is_empty() {
@@ -611,7 +659,11 @@ pub fn build_midp_rt(repo: Option<&Path>, root: Option<&Path>) -> Option<String>
     match out {
         Err(e) => Some(format!("build.sh did not run: {e}")),
         Ok(o) if !o.status.success() => {
-            let text = if o.stderr.is_empty() { &o.stdout } else { &o.stderr };
+            let text = if o.stderr.is_empty() {
+                &o.stdout
+            } else {
+                &o.stderr
+            };
             let text = String::from_utf8_lossy(text);
             let tail: Vec<&str> = text.trim().lines().rev().take(3).collect();
             let tail: Vec<&str> = tail.into_iter().rev().collect();
@@ -633,7 +685,11 @@ pub fn setup_midp_rt(root: Option<&Path>) -> String {
     let mut built = String::new();
     if jar.is_none() {
         let err = build_midp_rt(None, root);
-        jar = if err.is_none() { find_midp_rt(None, root) } else { None };
+        jar = if err.is_none() {
+            find_midp_rt(None, root)
+        } else {
+            None
+        };
         if jar.is_none() {
             return format!(
                 "not found ({})\n{}",
@@ -647,7 +703,9 @@ pub fn setup_midp_rt(root: Option<&Path>) -> String {
     // Install the runtime into the engines root: `<root>/midp-rt.jar` + `<root>/lib/asm-*.jar`.
     // After that the source checkout is no longer needed for anything except rebuilding.
     let mut installed = String::new();
-    let root = root.map(|r| r.to_path_buf()).unwrap_or_else(engines_root_default);
+    let root = root
+        .map(|r| r.to_path_buf())
+        .unwrap_or_else(engines_root_default);
     let target = root.join(JAR_NAME);
     let jar = if jar != target {
         let asm_src = runtime_classpath(&jar);
@@ -671,7 +729,11 @@ pub fn setup_midp_rt(root: Option<&Path>) -> String {
     let asm: Vec<String> = runtime_classpath(&jar)
         .into_iter()
         .skip(1)
-        .map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default())
+        .map(|p| {
+            p.file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default()
+        })
         .collect();
     format!(
         "ok ({}{}{}; asm: {})",
@@ -694,7 +756,10 @@ mod tests {
     fn manifest_folding_and_midlet1() {
         let m = "Manifest-Version: 1.0\nMIDlet-1: Game, /i.png, com.x.\n Main\nMIDlet-Name: G\n";
         let a = fold_manifest_lines(m);
-        assert_eq!(a.get("MIDlet-1").map(String::as_str), Some("Game, /i.png, com.x.Main"));
+        assert_eq!(
+            a.get("MIDlet-1").map(String::as_str),
+            Some("Game, /i.png, com.x.Main")
+        );
         assert_eq!(midlet1_class(&a).as_deref(), Some("com.x.Main"));
         let bad = fold_manifest_lines("MIDlet-1: Game, /i.png\n");
         assert_eq!(midlet1_class(&bad), None);
@@ -726,7 +791,10 @@ mod tests {
             ..base
         };
         let argv = build_headless_argv(Path::new("/g.jar"), Path::new("/midp-rt.jar"), &sized);
-        let i = argv.iter().position(|a| a == "--resizableDevice").expect("flag");
+        let i = argv
+            .iter()
+            .position(|a| a == "--resizableDevice")
+            .expect("flag");
         assert_eq!(&argv[i + 1..i + 3], ["240".to_string(), "320".to_string()]);
     }
 }

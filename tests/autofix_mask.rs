@@ -42,7 +42,11 @@ fn mask_blanks_literal_and_comment_contents() {
     // comment (everything that isn't genuine code is spaces).
     let q1 = masked.find('"').unwrap();
     let q2 = masked[q1 + 1..].find('"').unwrap() + q1 + 1;
-    assert_eq!(masked[q1 + 1..q2].trim(), "", "string content must be blanked");
+    assert_eq!(
+        masked[q1 + 1..q2].trim(),
+        "",
+        "string content must be blanked"
+    );
     // the real trailing `;` and the genuine `int y;` are still present
     assert!(masked.trim_end().ends_with("int y;"), "masked = {masked:?}");
     // no stray brace/semicolon leaks from the comments
@@ -150,8 +154,14 @@ fn fold_still_fires_on_genuine_constant_interface() {
                }\n";
     let out = a::fold_interface_static_init(src);
     assert_ne!(out, src);
-    assert!(out.contains("public static final int A = 1;"), "out = {out:?}");
-    assert!(out.contains("public static final int B = 2;"), "out = {out:?}");
+    assert!(
+        out.contains("public static final int A = 1;"),
+        "out = {out:?}"
+    );
+    assert!(
+        out.contains("public static final int B = 2;"),
+        "out = {out:?}"
+    );
     // the static block must be fully removed (its real closing brace was found
     // despite the `}` in the comment).
     assert!(!out.contains("static {"));
@@ -203,7 +213,10 @@ fn scratch_dead_array_still_fires_on_real_dead_store() {
                }\n";
     let out = a::scratch_temp_dead_array_type(src);
     assert_ne!(out, src);
-    assert!(out.contains("Object var10000 = new char[]"), "out = {out:?}");
+    assert!(
+        out.contains("Object var10000 = new char[]"),
+        "out = {out:?}"
+    );
 }
 
 #[test]

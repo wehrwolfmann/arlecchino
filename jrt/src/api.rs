@@ -124,7 +124,15 @@ fn next_id() -> i32 {
 /// Runs a MIDlet: static init, startApp, then the first started thread on this
 /// OS thread (cooperative: `Thread.sleep`/`serviceRepaints` are the yield points).
 /// Returns the trace lines.
-pub fn run_midlet(res_dir: &str, w: i32, h: i32, frames: i32, keys: Vec<(i32, i32, bool)>, clinit: fn(), midlet: fn() -> Peer) -> Vec<String> {
+pub fn run_midlet(
+    res_dir: &str,
+    w: i32,
+    h: i32,
+    frames: i32,
+    keys: Vec<(i32, i32, bool)>,
+    clinit: fn(),
+    midlet: fn() -> Peer,
+) -> Vec<String> {
     host(|x| {
         x.res_dir = PathBuf::from(res_dir);
         x.width = w;
@@ -148,7 +156,15 @@ pub struct TickEvent {
 /// it, synchronously and before frame `n` is painted, and a `repaint()` from their
 /// handlers does not queue an extra frame; the run stops at the boundary of tick
 /// `ticks`.
-pub fn run_midlet_ticks(res_dir: &str, w: i32, h: i32, ticks: i32, events: Vec<TickEvent>, clinit: fn(), midlet: fn() -> Peer) -> Vec<String> {
+pub fn run_midlet_ticks(
+    res_dir: &str,
+    w: i32,
+    h: i32,
+    ticks: i32,
+    events: Vec<TickEvent>,
+    clinit: fn(),
+    midlet: fn() -> Peer,
+) -> Vec<String> {
     host(|x| {
         x.res_dir = PathBuf::from(res_dir);
         x.width = w;
@@ -174,7 +190,9 @@ pub fn key_code(name: &str) -> Option<i32> {
         "CLR" => -8,
         "STAR" => 42,
         "POUND" => 35,
-        n if n.len() == 4 && n.starts_with("NUM") && n.as_bytes()[3].is_ascii_digit() => n.as_bytes()[3] as i32,
+        n if n.len() == 4 && n.starts_with("NUM") && n.as_bytes()[3].is_ascii_digit() => {
+            n.as_bytes()[3] as i32
+        }
         _ => return None,
     })
 }
@@ -183,23 +201,48 @@ pub fn key_code(name: &str) -> Option<i32> {
 /// `key` may also be a raw key code, `action` is press, release or tap).  Events of
 /// one tick keep the order of the file, like midp-rt's stable sort.
 pub fn parse_tick_inputs(text: &str) -> Result<Vec<TickEvent>, String> {
-    let v: serde_json::Value = serde_json::from_str(text).map_err(|e| format!("inputs JSON: {e}"))?;
+    let v: serde_json::Value =
+        serde_json::from_str(text).map_err(|e| format!("inputs JSON: {e}"))?;
     let arr = v.as_array().ok_or("inputs JSON: not an array")?;
     let mut out = vec![];
     for (i, e) in arr.iter().enumerate() {
-        let tick = e.get("tick").and_then(|t| t.as_i64()).ok_or(format!("inputs JSON: event {i} has no `tick`"))? as i32;
+        let tick = e
+            .get("tick")
+            .and_then(|t| t.as_i64())
+            .ok_or(format!("inputs JSON: event {i} has no `tick`"))? as i32;
         let key = match e.get("key") {
-            Some(serde_json::Value::String(s)) => key_code(s).ok_or(format!("inputs JSON: unknown key {s}"))?,
-            Some(serde_json::Value::Number(n)) => n.as_i64().ok_or(format!("inputs JSON: bad key in event {i}"))? as i32,
+            Some(serde_json::Value::String(s)) => {
+                key_code(s).ok_or(format!("inputs JSON: unknown key {s}"))?
+            }
+            Some(serde_json::Value::Number(n)) => {
+                n.as_i64()
+                    .ok_or(format!("inputs JSON: bad key in event {i}"))? as i32
+            }
             _ => return Err(format!("inputs JSON: event {i} has no `key`")),
         };
         let action = e.get("action").and_then(|a| a.as_str()).unwrap_or("press");
         match action {
-            "press" => out.push(TickEvent { tick, key, pressed: true }),
-            "release" => out.push(TickEvent { tick, key, pressed: false }),
+            "press" => out.push(TickEvent {
+                tick,
+                key,
+                pressed: true,
+            }),
+            "release" => out.push(TickEvent {
+                tick,
+                key,
+                pressed: false,
+            }),
             "tap" => {
-                out.push(TickEvent { tick, key, pressed: true });
-                out.push(TickEvent { tick, key, pressed: false });
+                out.push(TickEvent {
+                    tick,
+                    key,
+                    pressed: true,
+                });
+                out.push(TickEvent {
+                    tick,
+                    key,
+                    pressed: false,
+                });
             }
             other => return Err(format!("inputs JSON: unknown action {other}")),
         }
@@ -224,10 +267,12 @@ pub fn run_cli(clinit: fn(), midlet: fn() -> Peer) {
         eprintln!("{usage}");
         std::process::exit(2);
     }
-    let n = |i: usize| a[i].parse::<i32>().unwrap_or_else(|_| {
-        eprintln!("{usage}");
-        std::process::exit(2)
-    });
+    let n = |i: usize| {
+        a[i].parse::<i32>().unwrap_or_else(|_| {
+            eprintln!("{usage}");
+            std::process::exit(2)
+        })
+    };
     let (w, h, frames) = (n(3), n(4), n(5));
     let mut keys = vec![];
     let mut ticks = false;
@@ -259,7 +304,10 @@ pub fn run_cli(clinit: fn(), midlet: fn() -> Peer) {
     }
     let lines = if ticks {
         let events = match inputs {
-            Some(p) => match std::fs::read_to_string(&p).map_err(|e| format!("{p}: {e}")).and_then(|t| parse_tick_inputs(&t)) {
+            Some(p) => match std::fs::read_to_string(&p)
+                .map_err(|e| format!("{p}: {e}"))
+                .and_then(|t| parse_tick_inputs(&t))
+            {
                 Ok(v) => v,
                 Err(e) => {
                     eprintln!("{e}");
@@ -288,7 +336,13 @@ fn run(clinit: fn(), midlet: fn() -> Peer) -> Vec<String> {
             m.get().start_app();
             handle_show();
             loop {
-                let t = host(|x| if x.threads.is_empty() { None } else { Some(x.threads.remove(0)) });
+                let t = host(|x| {
+                    if x.threads.is_empty() {
+                        None
+                    } else {
+                        Some(x.threads.remove(0))
+                    }
+                });
                 match t {
                     Some(t) => t.get().run(),
                     None => {
@@ -348,7 +402,13 @@ fn deliver_next_key_now() -> bool {
     if host(|h| h.tick_mode) {
         return false; // tick mode: input exists only at frame boundaries
     }
-    let next = host(|h| if h.keys.is_empty() { None } else { Some(h.keys.remove(0)) });
+    let next = host(|h| {
+        if h.keys.is_empty() {
+            None
+        } else {
+            Some(h.keys.remove(0))
+        }
+    });
     match next {
         Some((_, k, down)) => {
             deliver_key(k, down);
@@ -381,7 +441,12 @@ fn pump() -> bool {
         }
         // keys are scheduled "after the n-th distinct frame" (see scripts/frames.sh);
         // the open frame is judged tentatively, it is committed at the next paint
-        let n = h.distinct + if h.body_start != 0 && frame_body(h) != h.last_body { 1 } else { 0 };
+        let n = h.distinct
+            + if h.body_start != 0 && frame_body(h) != h.last_body {
+                1
+            } else {
+                0
+            };
         let mut due = vec![];
         while let Some(k) = h.keys.first() {
             if k.0 <= n {
@@ -418,7 +483,15 @@ fn frame_body(h: &Host) -> Vec<String> {
     h.trace[h.body_start..]
         .iter()
         .filter(|l| {
-            !(l.as_str() == "repaint" || l.as_str() == "serviceRepaints" || l.as_str() == "translate 0 0" || l.starts_with("Font.getFont") || l.starts_with("key") || l.starts_with("getGameAction") || l.starts_with("#") || l.starts_with("Player.realize") || l.starts_with("Player.prefetch"))
+            !(l.as_str() == "repaint"
+                || l.as_str() == "serviceRepaints"
+                || l.as_str() == "translate 0 0"
+                || l.starts_with("Font.getFont")
+                || l.starts_with("key")
+                || l.starts_with("getGameAction")
+                || l.starts_with("#")
+                || l.starts_with("Player.realize")
+                || l.starts_with("Player.prefetch"))
         })
         .cloned()
         .collect()
@@ -443,7 +516,11 @@ fn paint_now() {
         let stop = h.frame >= h.max_frames;
         if !stop {
             let f = h.frame;
-            h.trace.push(if h.tick_mode { format!("F {f}") } else { format!("F {f} t=0") });
+            h.trace.push(if h.tick_mode {
+                format!("F {f}")
+            } else {
+                format!("F {f} t=0")
+            });
             h.body_start = h.trace.len();
         }
         (h.current.clone(), stop)
@@ -457,7 +534,11 @@ fn paint_now() {
     }
     let (w, h) = host(|x| (x.width, x.height));
     let frame = host(|x| x.frame);
-    let g = JRef::new(GraphicsObj { target: Some(gfx::Target::Screen), clip: (0, 0, w, h), ..Default::default() });
+    let g = JRef::new(GraphicsObj {
+        target: Some(gfx::Target::Screen),
+        clip: (0, 0, w, h),
+        ..Default::default()
+    });
     gfx::with(|b| b.begin_frame(frame, w, h));
     host(|x| x.in_paint = true);
     cur.get().paint(g);
@@ -565,7 +646,11 @@ pub mod string_buffer {
         JRef::new(s.units().to_vec())
     }
     pub fn append_str(b: &StringBuffer, s: JStr) -> StringBuffer {
-        let u: Vec<u16> = if s.is_null() { "null".encode_utf16().collect() } else { s.units().to_vec() };
+        let u: Vec<u16> = if s.is_null() {
+            "null".encode_utf16().collect()
+        } else {
+            s.units().to_vec()
+        };
         b.wr(|v| v.extend(u));
         b.clone()
     }
@@ -610,7 +695,11 @@ pub mod string_buffer {
         if at < 0 || at > n {
             throw_new("java.lang.StringIndexOutOfBoundsException");
         }
-        let u: Vec<u16> = if s.is_null() { "null".encode_utf16().collect() } else { s.units().to_vec() };
+        let u: Vec<u16> = if s.is_null() {
+            "null".encode_utf16().collect()
+        } else {
+            s.units().to_vec()
+        };
         b.wr(|v| {
             let tail = v.split_off(at as usize);
             v.extend(u);
@@ -677,7 +766,10 @@ pub fn dis_new(s: InputStream) -> DataInputStream {
     }
     JRef::new(DataIn(s))
 }
-fn with_dis<R>(d: &DataInputStream, f: impl FnOnce(&mut j2me_jvm::DataInputStream) -> j2me_jvm::JavaResult<R>) -> R {
+fn with_dis<R>(
+    d: &DataInputStream,
+    f: impl FnOnce(&mut j2me_jvm::DataInputStream) -> j2me_jvm::JavaResult<R>,
+) -> R {
     // DataInputStream over the shared ByteArrayInputStream: rebuild around the current position
     let s = d.rd(|d| d.0.clone());
     s.wr(|bis| {
@@ -747,13 +839,26 @@ pub struct GraphicsObj {
 }
 impl GraphicsObj {
     fn state(&self) -> gfx::State {
-        let font = if self.font.is_null() { (0, 0, 0) } else { self.font.rd(|f| (f.face, f.style, f.size)) };
-        gfx::State { color: self.color, clip: self.clip, translate: (self.tx, self.ty), font }
+        let font = if self.font.is_null() {
+            (0, 0, 0)
+        } else {
+            self.font.rd(|f| (f.face, f.style, f.size))
+        };
+        gfx::State {
+            color: self.color,
+            clip: self.clip,
+            translate: (self.tx, self.ty),
+            font,
+        }
     }
 }
 /// Writes the trace line and forwards the call to the backend.  midp-rt traces
 /// the calls on an image's Graphics as well as on the screen's.
-fn draw(g: &Graphics, line: impl FnOnce() -> String, call: impl FnOnce(&mut dyn gfx::Backend, gfx::Target, &gfx::State)) {
+fn draw(
+    g: &Graphics,
+    line: impl FnOnce() -> String,
+    call: impl FnOnce(&mut dyn gfx::Backend, gfx::Target, &gfx::State),
+) {
     let (target, st) = g.rd(|g| (g.target, g.state()));
     let Some(target) = target else { return };
     tr(line());
@@ -817,7 +922,11 @@ pub fn g_get_translate_y(g: &Graphics) -> i32 {
     g.rd(|g| g.ty)
 }
 pub fn g_fill_rect(g: &Graphics, x: i32, y: i32, w: i32, h: i32) {
-    draw(g, || format!("fillRect {x} {y} {w} {h}"), |b, t, s| b.fill_rect(t, s, x, y, w, h));
+    draw(
+        g,
+        || format!("fillRect {x} {y} {w} {h}"),
+        |b, t, s| b.fill_rect(t, s, x, y, w, h),
+    );
 }
 /// midp-rt draws (and traces) a rectangle as four `drawLine` calls.
 pub fn g_draw_rect(g: &Graphics, x: i32, y: i32, w: i32, h: i32) {
@@ -827,17 +936,36 @@ pub fn g_draw_rect(g: &Graphics, x: i32, y: i32, w: i32, h: i32) {
     g_draw_line(g, x, y + h, x, y);
 }
 pub fn g_draw_line(g: &Graphics, x: i32, y: i32, x2: i32, y2: i32) {
-    draw(g, || format!("drawLine {x} {y} {x2} {y2}"), |b, t, s| b.draw_line(t, s, x, y, x2, y2));
+    draw(
+        g,
+        || format!("drawLine {x} {y} {x2} {y2}"),
+        |b, t, s| b.draw_line(t, s, x, y, x2, y2),
+    );
 }
 pub fn g_draw_image(g: &Graphics, img: &Image, x: i32, y: i32, a: i32) {
     if img.is_null() {
         throw(j2me_jvm::JavaError::NullPointer);
     }
     let id = img.rd(|i| i.id);
-    draw(g, || format!("drawImage #{id} {x} {y} {a}"), |b, t, s| b.draw_image(t, s, id, x, y, a));
+    draw(
+        g,
+        || format!("drawImage #{id} {x} {y} {a}"),
+        |b, t, s| b.draw_image(t, s, id, x, y, a),
+    );
 }
 #[allow(clippy::too_many_arguments)]
-pub fn g_draw_region(g: &Graphics, img: &Image, sx: i32, sy: i32, w: i32, h: i32, tf: i32, x: i32, y: i32, a: i32) {
+pub fn g_draw_region(
+    g: &Graphics,
+    img: &Image,
+    sx: i32,
+    sy: i32,
+    w: i32,
+    h: i32,
+    tf: i32,
+    x: i32,
+    y: i32,
+    a: i32,
+) {
     if img.is_null() {
         throw(j2me_jvm::JavaError::NullPointer);
     }
@@ -850,11 +978,19 @@ pub fn g_draw_region(g: &Graphics, img: &Image, sx: i32, sy: i32, w: i32, h: i32
 }
 pub fn g_draw_string(g: &Graphics, text: &JStr, x: i32, y: i32, a: i32) {
     let text = text.to_rust();
-    draw(g, || format!("drawString {} {x} {y} {a}", quote(&text)), |b, t, s| b.draw_string(t, s, &text, x, y, a));
+    draw(
+        g,
+        || format!("drawString {} {x} {y} {a}", quote(&text)),
+        |b, t, s| b.draw_string(t, s, &text, x, y, a),
+    );
 }
 pub fn g_draw_char(g: &Graphics, c: u16, x: i32, y: i32, a: i32) {
     let text = String::from_utf16_lossy(&[c]);
-    draw(g, || format!("drawChar {c} {x} {y} {a}"), |b, t, s| b.draw_string(t, s, &text, x, y, a));
+    draw(
+        g,
+        || format!("drawChar {c} {x} {y} {a}"),
+        |b, t, s| b.draw_string(t, s, &text, x, y, a),
+    );
 }
 pub fn g_set_font(g: &Graphics, f: &Font) {
     let (face, style, size) = f.rd(|f| (f.face, f.style, f.size));
@@ -862,19 +998,39 @@ pub fn g_set_font(g: &Graphics, f: &Font) {
     gtr(g, format!("setFont {face} {style} {size}"));
 }
 pub fn g_fill_arc(g: &Graphics, x: i32, y: i32, w: i32, h: i32, s0: i32, e: i32) {
-    draw(g, || format!("fillArc {x} {y} {w} {h} {s0} {e}"), |b, t, s| b.fill_arc(t, s, x, y, w, h, s0, e));
+    draw(
+        g,
+        || format!("fillArc {x} {y} {w} {h} {s0} {e}"),
+        |b, t, s| b.fill_arc(t, s, x, y, w, h, s0, e),
+    );
 }
 pub fn g_draw_arc(g: &Graphics, x: i32, y: i32, w: i32, h: i32, s0: i32, e: i32) {
-    draw(g, || format!("drawArc {x} {y} {w} {h} {s0} {e}"), |b, t, s| b.draw_arc(t, s, x, y, w, h, s0, e));
+    draw(
+        g,
+        || format!("drawArc {x} {y} {w} {h} {s0} {e}"),
+        |b, t, s| b.draw_arc(t, s, x, y, w, h, s0, e),
+    );
 }
 pub fn g_fill_round_rect(g: &Graphics, x: i32, y: i32, w: i32, h: i32, aw: i32, ah: i32) {
-    draw(g, || format!("fillRoundRect {x} {y} {w} {h} {aw} {ah}"), |b, t, s| b.fill_round_rect(t, s, x, y, w, h, aw, ah));
+    draw(
+        g,
+        || format!("fillRoundRect {x} {y} {w} {h} {aw} {ah}"),
+        |b, t, s| b.fill_round_rect(t, s, x, y, w, h, aw, ah),
+    );
 }
 pub fn g_draw_round_rect(g: &Graphics, x: i32, y: i32, w: i32, h: i32, aw: i32, ah: i32) {
-    draw(g, || format!("drawRoundRect {x} {y} {w} {h} {aw} {ah}"), |b, t, s| b.draw_round_rect(t, s, x, y, w, h, aw, ah));
+    draw(
+        g,
+        || format!("drawRoundRect {x} {y} {w} {h} {aw} {ah}"),
+        |b, t, s| b.draw_round_rect(t, s, x, y, w, h, aw, ah),
+    );
 }
 pub fn g_fill_triangle(g: &Graphics, x1: i32, y1: i32, x2: i32, y2: i32, x3: i32, y3: i32) {
-    draw(g, || format!("fillTriangle {x1} {y1} {x2} {y2} {x3} {y3}"), |b, t, s| b.fill_triangle(t, s, x1, y1, x2, y2, x3, y3));
+    draw(
+        g,
+        || format!("fillTriangle {x1} {y1} {x2} {y2} {x3} {y3}"),
+        |b, t, s| b.fill_triangle(t, s, x1, y1, x2, y2, x3, y3),
+    );
 }
 
 pub type Image = JRef<ImageObj>;
@@ -908,7 +1064,12 @@ pub fn image_create(name: &JStr) -> Image {
     }
 }
 pub fn image_create_bytes(data: &JArr<i8>, off: i32, len: i32) -> Image {
-    let v: Vec<u8> = data.with(|d| d[off as usize..(off + len) as usize].iter().map(|&x| x as u8).collect());
+    let v: Vec<u8> = data.with(|d| {
+        d[off as usize..(off + len) as usize]
+            .iter()
+            .map(|&x| x as u8)
+            .collect()
+    });
     match png_size(&v) {
         Some((w, h)) => new_image(w, h, &format!("byte[{len}]"), Some(&v)),
         None => throw_new("java.lang.IllegalArgumentException"),
@@ -929,7 +1090,11 @@ pub fn image_get_graphics(i: &Image) -> Graphics {
     let (id, w, h) = i.rd(|i| (i.id, i.w, i.h));
     tr("setColor 0".into());
     tr("translate 0 0".into());
-    JRef::new(GraphicsObj { target: Some(gfx::Target::Image(id)), clip: (0, 0, w, h), ..Default::default() })
+    JRef::new(GraphicsObj {
+        target: Some(gfx::Target::Image(id)),
+        clip: (0, 0, w, h),
+        ..Default::default()
+    })
 }
 
 pub type Font = JRef<FontObj>;
@@ -948,11 +1113,18 @@ pub fn font_default() -> Font {
 }
 /// The measured row of `f` (see [`crate::font_metrics`]).
 fn font_row(f: &Font) -> &'static crate::font_metrics::FontRow {
-    let (face, style, size) = if f.is_null() { (0, 0, 0) } else { f.rd(|f| (f.face, f.style, f.size)) };
+    let (face, style, size) = if f.is_null() {
+        (0, 0, 0)
+    } else {
+        f.rd(|f| (f.face, f.style, f.size))
+    };
     let face = if face == 32 || face == 64 { face } else { 0 };
     let size = if size == 8 || size == 16 { size } else { 0 };
     let style = style & 3;
-    crate::font_metrics::FONTS.iter().find(|r| r.0 == face && r.1 == style && r.2 == size).unwrap_or(&crate::font_metrics::FONTS[1])
+    crate::font_metrics::FONTS
+        .iter()
+        .find(|r| r.0 == face && r.1 == style && r.2 == size)
+        .unwrap_or(&crate::font_metrics::FONTS[1])
 }
 fn glyph_width(row: &crate::font_metrics::FontRow, c: u16) -> i32 {
     let w = &row.5;
@@ -992,7 +1164,9 @@ pub fn display_set_current(p: Peer) {
 /// merge into that paint; a repaint made later by the game is a paint of its own,
 /// because midp-rt dispatches the ShowNotify paint at once.
 fn handle_show() -> bool {
-    let Some(p) = host(|h| h.pending_show.take()) else { return false };
+    let Some(p) = host(|h| h.pending_show.take()) else {
+        return false;
+    };
     let old = host(|h| std::mem::replace(&mut h.current, p.clone()));
     if !old.is_null() {
         old.get().hide_notify();
@@ -1036,11 +1210,11 @@ pub fn canvas_set_full_screen(m: bool) {
 /// midp-rt's default key map (standard ITU-T keys and the game actions).
 pub fn canvas_get_game_action(k: i32) -> i32 {
     let a = match k {
-        -1 | 50 => 1,  // UP
-        -2 | 56 => 6,  // DOWN
-        -3 | 52 => 2,  // LEFT
-        -4 | 54 => 5,  // RIGHT
-        -5 | 53 => 8,  // FIRE
+        -1 | 50 => 1, // UP
+        -2 | 56 => 6, // DOWN
+        -3 | 52 => 2, // LEFT
+        -4 | 54 => 5, // RIGHT
+        -5 | 53 => 8, // FIRE
         49 => 9,
         51 => 10,
         55 => 11,
@@ -1090,7 +1264,10 @@ pub fn rs_add_record(r: &RecordStore, d: &JArr<i8>, off: i32, len: i32) -> i32 {
     let n = r.rd(|n| n.clone());
     let v: Vec<i8> = d.with(|d| d[off as usize..(off + len) as usize].to_vec());
     let hex: String = v.iter().map(|b| format!("{:02x}", *b as u8)).collect();
-    trace_event(format!("RecordStore.addRecord {} len={len} hex={hex}", quote(&n)));
+    trace_event(format!(
+        "RecordStore.addRecord {} len={len} hex={hex}",
+        quote(&n)
+    ));
     host(|h| {
         let s = h.stores.get_mut(&n).unwrap();
         s.push(Some(v));
@@ -1151,7 +1328,12 @@ pub fn char_to_upper(c: u16) -> u16 {
     }
 }
 pub fn string_from_bytes(b: &JArr<i8>, off: i32, len: i32) -> JStr {
-    let v: Vec<u8> = b.with(|d| d[off as usize..(off + len) as usize].iter().map(|&x| x as u8).collect());
+    let v: Vec<u8> = b.with(|d| {
+        d[off as usize..(off + len) as usize]
+            .iter()
+            .map(|&x| x as u8)
+            .collect()
+    });
     JStr::lit(&String::from_utf8_lossy(&v))
 }
 pub fn bis_new(b: &JArr<i8>) -> InputStream {

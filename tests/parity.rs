@@ -57,7 +57,10 @@ fn resolve_unrepresentable_casts_matches_python() {
     let line = "        Object x = (<unrepresentable>)var2.nextElement()).a_af64174c;\n";
     let donor = "        Object x = (Foo)elements.nextElement()).a_af64174c;\n".to_string();
     let expect = "        Object x = (Foo)var2.nextElement()).a_af64174c;\n";
-    assert_eq!(autofix::resolve_unrepresentable_casts(line, &[donor]), expect);
+    assert_eq!(
+        autofix::resolve_unrepresentable_casts(line, &[donor]),
+        expect
+    );
 }
 
 #[test]
@@ -74,6 +77,9 @@ fn apply_all_matches_python() {
 #[test]
 fn deobf_classify_matches_python() {
     assert_eq!(deobf::classify("class a extends MIDlet {}"), Some("MIDlet"));
-    assert_eq!(deobf::classify("class a implements Runnable {}"), Some("Worker"));
+    assert_eq!(
+        deobf::classify("class a implements Runnable {}"),
+        Some("Worker")
+    );
     assert_eq!(deobf::classify("class a {}"), None);
 }

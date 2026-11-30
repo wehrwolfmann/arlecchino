@@ -26,13 +26,15 @@ use std::sync::LazyLock;
 
 static PKG_DEFPACKAGE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?m)^\s*package\s+defpackage\s*;\s*$").unwrap());
-static IMPORT_DEFPACKAGE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?m)^\s*import\s+defpackage\.[A-Za-z_$][\w$]*\s*;\s*\n").unwrap());
+static IMPORT_DEFPACKAGE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?m)^\s*import\s+defpackage\.[A-Za-z_$][\w$]*\s*;\s*\n").unwrap()
+});
 static QUALIFIED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\bdefpackage\.").unwrap());
 static JADX_INFO: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?s)[ \t]*/\* JADX INFO:.*?\*/[ \t]*\n?").unwrap());
 static JADX_WARN: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?s)[ \t]*/\* (?:JADX WARNING|Code decompiled incorrectly).*?\*/[ \t]*\n?").unwrap()
+    Regex::new(r"(?s)[ \t]*/\* (?:JADX WARNING|Code decompiled incorrectly).*?\*/[ \t]*\n?")
+        .unwrap()
 });
 static LEAD_BLANK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\A\s*\n").unwrap());
 
@@ -90,7 +92,9 @@ pub fn normalize_jadx(srcdir: &Path, strip_comments: bool) -> usize {
 /// and Sporeflower's `.sporeflower-compile.json` are removed afterwards.
 pub fn normalize_sporeflower(srcdir: &Path) -> usize {
     let tiny = srcdir.join("mapping.tiny");
-    let back = util::read_text_lossy(&tiny).map(|t| sporeflower_synthetic_names(&t)).unwrap_or_default();
+    let back = util::read_text_lossy(&tiny)
+        .map(|t| sporeflower_synthetic_names(&t))
+        .unwrap_or_default();
     let _ = std::fs::remove_file(&tiny);
     let _ = std::fs::remove_file(srcdir.join(".sporeflower-compile.json"));
     let moved = unwrap_package(srcdir, "defaultpkg");
@@ -122,7 +126,8 @@ pub fn normalize_sporeflower(srcdir: &Path) -> usize {
     moved
 }
 
-static SYNTHETIC_MEMBER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\b(?:field|method)_[0-9]+\b").unwrap());
+static SYNTHETIC_MEMBER: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\b(?:field|method)_[0-9]+\b").unwrap());
 
 /// `field_N` / `method_N` -> original name, from a Tiny v2 map whose two namespaces
 /// are `original` and `source` (`f|m <TAB> desc <TAB> original <TAB> source`).
@@ -134,7 +139,13 @@ pub fn sporeflower_synthetic_names(tiny: &str) -> std::collections::BTreeMap<Str
             continue;
         }
         let (orig, src) = (cols[3], cols[4]);
-        if orig != src && !orig.contains('\\') && SYNTHETIC_MEMBER.find(src).map(|m| m.as_str() == src).unwrap_or(false) {
+        if orig != src
+            && !orig.contains('\\')
+            && SYNTHETIC_MEMBER
+                .find(src)
+                .map(|m| m.as_str() == src)
+                .unwrap_or(false)
+        {
             out.insert(src.to_string(), orig.to_string());
         }
     }
@@ -193,7 +204,10 @@ fn unwrap_package(srcdir: &Path, pkg: &str) -> usize {
     let _ = std::fs::remove_dir_all(&wrap);
     let q = regex::escape(pkg);
     let pkg_re = Regex::new(&format!(r"(?m)^\s*package\s+{q}\s*;[ \t]*\n?")).unwrap();
-    let imp_re = Regex::new(&format!(r"(?m)^\s*import\s+{q}\.[A-Za-z_$][\w$]*\s*;[ \t]*\n")).unwrap();
+    let imp_re = Regex::new(&format!(
+        r"(?m)^\s*import\s+{q}\.[A-Za-z_$][\w$]*\s*;[ \t]*\n"
+    ))
+    .unwrap();
     let qual_re = Regex::new(&format!(r"\b{q}\.")).unwrap();
     for jf in util::rglob_ext(srcdir, "java") {
         let text = match util::read_text_lossy(&jf) {
@@ -277,7 +291,10 @@ mod tests {
 
     #[test]
     fn jadx_cleanup_keeps_literals() {
-        let out = clean_text("defpackage.A a = defpackage.A.of(\"defpackage.A\");\n", false);
+        let out = clean_text(
+            "defpackage.A a = defpackage.A.of(\"defpackage.A\");\n",
+            false,
+        );
         assert_eq!(out, "A a = A.of(\"defpackage.A\");\n");
     }
 }

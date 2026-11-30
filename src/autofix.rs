@@ -42,8 +42,7 @@ static SCRATCH_DEAD_DECL: LazyLock<Regex> = LazyLock::new(|| {
 });
 static CAST_BEFORE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\(([A-Za-z_$][\w$.]*)\)\s*$").unwrap());
-static TRAIL_IDENT: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"([A-Za-z_$][\w$]*)$").unwrap());
+static TRAIL_IDENT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"([A-Za-z_$][\w$]*)$").unwrap());
 
 const UNREP: &str = "(<unrepresentable>)";
 

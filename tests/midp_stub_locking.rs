@@ -43,7 +43,11 @@ fn renamed_keys(mapping: &Path) -> BTreeSet<String> {
 /// the colliding twins with ASM.
 fn build_twin_jar(w: &Path) -> Result<PathBuf, String> {
     let asm = common::need_java_and_asm()?;
-    let asm_cp = asm.iter().map(|j| s(j)).collect::<Vec<_>>().join(util::PATHSEP);
+    let asm_cp = asm
+        .iter()
+        .map(|j| s(j))
+        .collect::<Vec<_>>()
+        .join(util::PATHSEP);
     let fix = common::fixtures_dir().join("midpstub");
 
     // 1) a minimal compile-time ABI so the fixture sources compile.  This is only to
@@ -53,7 +57,12 @@ fn build_twin_jar(w: &Path) -> Result<PathBuf, String> {
 
     // 2) the in-jar sources against that ABI
     let app_cls = w.join("app_cls");
-    common::javac_dir(&fix.join("src"), &app_cls, Some(&s(&cstub_cls)), "javac (fixture app)")?;
+    common::javac_dir(
+        &fix.join("src"),
+        &app_cls,
+        Some(&s(&cstub_cls)),
+        "javac (fixture app)",
+    )?;
 
     // 3) compile + run the ASM twin injector
     let obf_dir = w.join("obf");
@@ -97,7 +106,10 @@ fn a_non_denylisted_callback_is_locked_when_the_stub_resolves_it() {
         Ok(j) => j,
         Err(e) => return common::skip(&e),
     };
-    assert!(rename::has_member_collisions(&jar), "the fixture must carry the injected twins");
+    assert!(
+        rename::has_member_collisions(&jar),
+        "the fixture must carry the injected twins"
+    );
 
     // Build the stub into an isolated destination: a test never writes to the user's
     // home.  It is handed to the renamer as the framework classpath.
@@ -107,8 +119,14 @@ fn a_non_denylisted_callback_is_locked_when_the_stub_resolves_it() {
         return common::skip(&format!("MIDP stub unavailable: {status}"));
     }
 
-    let (jar2, mapping) =
-        rename::maybe_rename(&jar, &w.join("_with"), None, "on", Some(&s(&stub_jar)), false);
+    let (jar2, mapping) = rename::maybe_rename(
+        &jar,
+        &w.join("_with"),
+        None,
+        "on",
+        Some(&s(&stub_jar)),
+        false,
+    );
     let keys = renamed_keys(&mapping.expect("mapping"));
 
     // The genuine, NON-denylisted override is locked; only its twin is renamed.
@@ -124,6 +142,9 @@ fn a_non_denylisted_callback_is_locked_when_the_stub_resolves_it() {
     assert!(!keys.contains("Widget.keyPressed (I)V"), "{keys:?}");
     assert!(keys.contains("Widget.keyPressed (I)I"), "{keys:?}");
     // And the jar is source-legal afterwards.
-    assert!(!rename::has_member_collisions(&jar2), "collisions survived the rename");
+    assert!(
+        !rename::has_member_collisions(&jar2),
+        "collisions survived the rename"
+    );
     let _ = std::fs::remove_dir_all(&w);
 }

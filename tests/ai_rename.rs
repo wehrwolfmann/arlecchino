@@ -20,10 +20,20 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 fn mem(access: u16, name: &str, desc: &str) -> Member {
-    Member { access, name: name.into(), desc: desc.into() }
+    Member {
+        access,
+        name: name.into(),
+        desc: desc.into(),
+    }
 }
 
-fn class(name: &str, sup: &str, ifaces: &[&str], fields: Vec<Member>, methods: Vec<Member>) -> ClassInfo {
+fn class(
+    name: &str,
+    sup: &str,
+    ifaces: &[&str],
+    fields: Vec<Member>,
+    methods: Vec<Member>,
+) -> ClassInfo {
     ClassInfo {
         access: 0x0001,
         name: name.into(),
@@ -43,11 +53,25 @@ fn iface(name: &str, methods: Vec<Member>) -> ClassInfo {
 }
 
 fn entry(kind: Kind, owner: &str, name: &str, desc: &str, new: &str) -> NameEntry {
-    NameEntry { kind, owner: owner.into(), name: name.into(), desc: desc.into(), local: String::new(), new: new.into(), origin: "model".into(), status: String::new() }
+    NameEntry {
+        kind,
+        owner: owner.into(),
+        name: name.into(),
+        desc: desc.into(),
+        local: String::new(),
+        new: new.into(),
+        origin: "model".into(),
+        status: String::new(),
+    }
 }
 
 fn status<'a>(p: &'a names::Plan, kind: Kind, owner: &str, name: &str) -> &'a str {
-    &p.map.entries.iter().find(|e| e.kind == kind && e.owner == owner && e.name == name).expect("entry").status
+    &p.map
+        .entries
+        .iter()
+        .find(|e| e.kind == kind && e.owner == owner && e.name == name)
+        .expect("entry")
+        .status
 }
 
 /// A small world: canvas `b` (extends the MIDP Canvas), hierarchy `p` <- `q`,
@@ -55,21 +79,68 @@ fn status<'a>(p: &'a names::Plan, kind: Kind, owner: &str, name: &str) -> &'a st
 fn sample() -> (BTreeMap<String, ClassInfo>, ExternalModel) {
     let mut cs = BTreeMap::new();
     let pub_ = 0x0001;
-    cs.insert("p".into(), class("p", "java/lang/Object", &[], vec![mem(pub_, "a", "I"), mem(pub_, "b", "I")], vec![mem(pub_, "c", "()I"), mem(pub_, "d", "(I)V"), mem(pub_, "<init>", "()V")]));
-    cs.insert("q".into(), class("q", "p", &[], vec![mem(pub_, "e", "I")], vec![mem(pub_, "c", "()I"), mem(pub_, "f", "(I)V")]));
+    cs.insert(
+        "p".into(),
+        class(
+            "p",
+            "java/lang/Object",
+            &[],
+            vec![mem(pub_, "a", "I"), mem(pub_, "b", "I")],
+            vec![
+                mem(pub_, "c", "()I"),
+                mem(pub_, "d", "(I)V"),
+                mem(pub_, "<init>", "()V"),
+            ],
+        ),
+    );
+    cs.insert(
+        "q".into(),
+        class(
+            "q",
+            "p",
+            &[],
+            vec![mem(pub_, "e", "I")],
+            vec![mem(pub_, "c", "()I"), mem(pub_, "f", "(I)V")],
+        ),
+    );
     cs.insert("r".into(), iface("r", vec![mem(0x0401, "g", "()V")]));
-    cs.insert("t".into(), class("t", "java/lang/Object", &[], vec![], vec![mem(pub_, "g", "()V")]));
+    cs.insert(
+        "t".into(),
+        class(
+            "t",
+            "java/lang/Object",
+            &[],
+            vec![],
+            vec![mem(pub_, "g", "()V")],
+        ),
+    );
     cs.insert("s".into(), class("s", "t", &["r"], vec![], vec![]));
     cs.insert(
         "b".into(),
-        class("b", "javax/microedition/lcdui/Canvas", &[], vec![], vec![mem(pub_, "paint", "(Ljavax/microedition/lcdui/Graphics;)V"), mem(pub_, "h", "(I)V"), mem(pub_, "i", "()V")]),
+        class(
+            "b",
+            "javax/microedition/lcdui/Canvas",
+            &[],
+            vec![],
+            vec![
+                mem(pub_, "paint", "(Ljavax/microedition/lcdui/Graphics;)V"),
+                mem(pub_, "h", "(I)V"),
+                mem(pub_, "i", "()V"),
+            ],
+        ),
     );
     let mut ext = ExternalModel::builtin();
-    let mut canvas = class("javax/microedition/lcdui/Canvas", "java/lang/Object", &[], vec![mem(0x0019, "UP", "I")], vec![
-        mem(pub_, "paint", "(Ljavax/microedition/lcdui/Graphics;)V"),
-        mem(pub_, "keyPressed", "(I)V"),
-        mem(pub_, "repaint", "()V"),
-    ]);
+    let mut canvas = class(
+        "javax/microedition/lcdui/Canvas",
+        "java/lang/Object",
+        &[],
+        vec![mem(0x0019, "UP", "I")],
+        vec![
+            mem(pub_, "paint", "(Ljavax/microedition/lcdui/Graphics;)V"),
+            mem(pub_, "keyPressed", "(I)V"),
+            mem(pub_, "repaint", "()V"),
+        ],
+    );
     canvas.access = 0x0401;
     ext.add(canvas);
     (cs, ext)
@@ -78,16 +149,36 @@ fn sample() -> (BTreeMap<String, ClassInfo>, ExternalModel) {
 fn plan_of(entries: Vec<NameEntry>) -> names::Plan {
     let (cs, ext) = sample();
     let w = World::new(&cs, &ext, &[]);
-    names::plan(&w, &NameMap { version: 1, jar_sha256: String::new(), entries })
+    names::plan(
+        &w,
+        &NameMap {
+            version: 1,
+            jar_sha256: String::new(),
+            entries,
+        },
+    )
 }
 
 #[test]
 fn override_group_follows_the_first_name_and_rejects_a_second() {
-    let p = plan_of(vec![entry(Kind::Method, "p", "c", "()I", "area"), entry(Kind::Method, "q", "c", "()I", "volume")]);
+    let p = plan_of(vec![
+        entry(Kind::Method, "p", "c", "()I", "area"),
+        entry(Kind::Method, "q", "c", "()I", "volume"),
+    ]);
     assert_eq!(status(&p, Kind::Method, "p", "c"), "applied; also in q");
     assert!(status(&p, Kind::Method, "q", "c").contains("already named `area`"));
-    assert_eq!(p.methods.get(&("q".into(), "c".into(), "()I".into())).map(String::as_str), Some("area"));
-    assert_eq!(p.methods.get(&("p".into(), "c".into(), "()I".into())).map(String::as_str), Some("area"));
+    assert_eq!(
+        p.methods
+            .get(&("q".into(), "c".into(), "()I".into()))
+            .map(String::as_str),
+        Some("area")
+    );
+    assert_eq!(
+        p.methods
+            .get(&("p".into(), "c".into(), "()I".into()))
+            .map(String::as_str),
+        Some("area")
+    );
 }
 
 #[test]
@@ -97,21 +188,40 @@ fn inherited_implementation_links_interface_and_superclass() {
     let p = plan_of(vec![entry(Kind::Method, "r", "g", "()V", "tick")]);
     assert!(status(&p, Kind::Method, "r", "g").starts_with("applied"));
     for owner in ["r", "t", "s"] {
-        assert_eq!(p.methods.get(&(owner.into(), "g".into(), "()V".into())).map(String::as_str), Some("tick"), "owner {owner}");
+        assert_eq!(
+            p.methods
+                .get(&(owner.into(), "g".into(), "()V".into()))
+                .map(String::as_str),
+            Some("tick"),
+            "owner {owner}"
+        );
     }
 }
 
 #[test]
 fn framework_overrides_are_locked_and_never_shadowed() {
     let p = plan_of(vec![
-        entry(Kind::Method, "b", "paint", "(Ljavax/microedition/lcdui/Graphics;)V", "draw"),
+        entry(
+            Kind::Method,
+            "b",
+            "paint",
+            "(Ljavax/microedition/lcdui/Graphics;)V",
+            "draw",
+        ),
         // would accidentally override Canvas.keyPressed(int)
         entry(Kind::Method, "b", "h", "(I)V", "keyPressed"),
         entry(Kind::Method, "b", "i", "()V", "repaint"),
     ]);
-    assert!(status(&p, Kind::Method, "b", "paint").contains("locked — overrides javax/microedition/lcdui/Canvas.paint"));
-    assert_eq!(status(&p, Kind::Method, "b", "h"), "applied as keyPressed2 (name keyPressed was taken)");
-    assert_eq!(status(&p, Kind::Method, "b", "i"), "applied as repaint2 (name repaint was taken)");
+    assert!(status(&p, Kind::Method, "b", "paint")
+        .contains("locked — overrides javax/microedition/lcdui/Canvas.paint"));
+    assert_eq!(
+        status(&p, Kind::Method, "b", "h"),
+        "applied as keyPressed2 (name keyPressed was taken)"
+    );
+    assert_eq!(
+        status(&p, Kind::Method, "b", "i"),
+        "applied as repaint2 (name repaint was taken)"
+    );
 }
 
 #[test]
@@ -127,36 +237,64 @@ fn conflicts_reserved_words_and_shadowing() {
         entry(Kind::Method, "q", "f", "(I)V", "d"), // same params as p.d(I)V in the family
     ]);
     assert_eq!(status(&p, Kind::Class, "p", ""), "applied");
-    assert_eq!(status(&p, Kind::Class, "q", ""), "applied as shape2 (name shape was taken)");
-    assert_eq!(status(&p, Kind::Class, "t", ""), "applied as String2 (name String was taken)");
+    assert_eq!(
+        status(&p, Kind::Class, "q", ""),
+        "applied as shape2 (name shape was taken)"
+    );
+    assert_eq!(
+        status(&p, Kind::Class, "t", ""),
+        "applied as String2 (name String was taken)"
+    );
     assert!(status(&p, Kind::Class, "s", "").starts_with("rejected: `class` is not a valid"));
     assert_eq!(status(&p, Kind::Field, "p", "a"), "applied");
-    assert_eq!(status(&p, Kind::Field, "q", "e"), "applied as size2 (name size was taken)");
+    assert_eq!(
+        status(&p, Kind::Field, "q", "e"),
+        "applied as size2 (name size was taken)"
+    );
     assert!(status(&p, Kind::Field, "p", "b").starts_with("applied as Shape2"));
     assert!(status(&p, Kind::Method, "q", "f").starts_with("applied as d2"));
     assert_eq!(p.classes.get("p").map(String::as_str), Some("Shape"));
     // a field renamed in p is remapped when referenced through the subclass q too
-    assert_eq!(p.fields.get(&("q".into(), "a".into())).map(String::as_str), Some("size"));
+    assert_eq!(
+        p.fields.get(&("q".into(), "a".into())).map(String::as_str),
+        Some("size")
+    );
 }
 
 #[test]
 fn constructors_and_unknown_supertypes_stay_locked() {
     let (mut cs, ext) = sample();
-    cs.insert("v".into(), class("v", "com/vendor/FullCanvas", &[], vec![mem(1, "a", "I")], vec![mem(1, "b", "()V"), mem(0x000A, "c", "()V")]));
+    cs.insert(
+        "v".into(),
+        class(
+            "v",
+            "com/vendor/FullCanvas",
+            &[],
+            vec![mem(1, "a", "I")],
+            vec![mem(1, "b", "()V"), mem(0x000A, "c", "()V")],
+        ),
+    );
     let w = World::new(&cs, &ext, &["s".to_string()]);
-    let p = names::plan(&w, &NameMap {
-        version: 1,
-        jar_sha256: String::new(),
-        entries: vec![
-            entry(Kind::Method, "p", "<init>", "()V", "make"),
-            entry(Kind::Method, "v", "b", "()V", "step"),
-            entry(Kind::Method, "v", "c", "()V", "helper"), // private static: cannot override anything
-            entry(Kind::Field, "v", "a", "I", "count"),
-            entry(Kind::Class, "s", "", "", "Ticker"),
-        ],
-    });
-    assert!(status(&p, Kind::Method, "p", "<init>").starts_with("rejected: `<init>`") || status(&p, Kind::Method, "p", "<init>").contains("constructor"));
-    assert!(status(&p, Kind::Method, "v", "b").contains("unknown external supertype com/vendor/FullCanvas"));
+    let p = names::plan(
+        &w,
+        &NameMap {
+            version: 1,
+            jar_sha256: String::new(),
+            entries: vec![
+                entry(Kind::Method, "p", "<init>", "()V", "make"),
+                entry(Kind::Method, "v", "b", "()V", "step"),
+                entry(Kind::Method, "v", "c", "()V", "helper"), // private static: cannot override anything
+                entry(Kind::Field, "v", "a", "I", "count"),
+                entry(Kind::Class, "s", "", "", "Ticker"),
+            ],
+        },
+    );
+    assert!(
+        status(&p, Kind::Method, "p", "<init>").starts_with("rejected: `<init>`")
+            || status(&p, Kind::Method, "p", "<init>").contains("constructor")
+    );
+    assert!(status(&p, Kind::Method, "v", "b")
+        .contains("unknown external supertype com/vendor/FullCanvas"));
     assert_eq!(status(&p, Kind::Method, "v", "c"), "applied");
     assert!(status(&p, Kind::Field, "v", "a").contains("unknown external supertype"));
     assert!(status(&p, Kind::Class, "s", "").contains("named by the jar manifest"));
@@ -164,9 +302,16 @@ fn constructors_and_unknown_supertypes_stay_locked() {
 
 #[test]
 fn hand_edits_win_over_new_suggestions() {
-    let mut m = NameMap { version: 1, jar_sha256: String::new(), entries: vec![entry(Kind::Class, "p", "", "", "Mine")] };
+    let mut m = NameMap {
+        version: 1,
+        jar_sha256: String::new(),
+        entries: vec![entry(Kind::Class, "p", "", "", "Mine")],
+    };
     m.entries[0].origin = "manual".into();
-    let added = m.merge_new(vec![entry(Kind::Class, "p", "", "", "Theirs"), entry(Kind::Class, "q", "", "", "Other")]);
+    let added = m.merge_new(vec![
+        entry(Kind::Class, "p", "", "", "Theirs"),
+        entry(Kind::Class, "q", "", "", "Other"),
+    ]);
     assert_eq!(added, 1);
     assert_eq!(m.entries[0].new, "Mine");
 }
@@ -175,13 +320,23 @@ fn hand_edits_win_over_new_suggestions() {
 fn proguard_mapping_uses_new_names_in_signatures() {
     let (cs, ext) = sample();
     let w = World::new(&cs, &ext, &[]);
-    let p = names::plan(&w, &NameMap {
-        version: 1,
-        jar_sha256: String::new(),
-        entries: vec![entry(Kind::Class, "p", "", "", "Shape"), entry(Kind::Method, "p", "d", "(I)V", "grow"), entry(Kind::Field, "p", "a", "I", "size")],
-    });
+    let p = names::plan(
+        &w,
+        &NameMap {
+            version: 1,
+            jar_sha256: String::new(),
+            entries: vec![
+                entry(Kind::Class, "p", "", "", "Shape"),
+                entry(Kind::Method, "p", "d", "(I)V", "grow"),
+                entry(Kind::Field, "p", "a", "I", "size"),
+            ],
+        },
+    );
     let txt = names::proguard_mapping(&w, &p);
-    assert!(txt.contains("Shape -> p:\n    int size -> a\n    void grow(int) -> d\n"), "{txt}");
+    assert!(
+        txt.contains("Shape -> p:\n    int size -> a\n    void grow(int) -> d\n"),
+        "{txt}"
+    );
 }
 
 // ── suggest: batching and fallback ───────────────────────────────────────────
@@ -191,7 +346,11 @@ fn reply_for(jobs: &[suggest::Job], picks: &[(Kind, &str, &str, &str)]) -> Strin
     for j in jobs {
         let mut per = serde_json::Map::new();
         for (k, owner, name, new) in picks {
-            if let Some(sym) = j.symbols.iter().find(|s| s.kind == *k && s.owner == *owner && s.name == *name) {
+            if let Some(sym) = j
+                .symbols
+                .iter()
+                .find(|s| s.kind == *k && s.owner == *owner && s.name == *name)
+            {
                 per.insert(sym.id.clone(), serde_json::Value::String(new.to_string()));
             }
         }
@@ -208,8 +367,14 @@ fn garbage_batch_reply_falls_back_to_one_class_per_request() {
     let w = World::new(&cs, &ext, &[]);
     let jobs = suggest::collect_jobs(&w, None);
     // b, p, q, r, s, t — `s` has only its class name; `q.c` is not offered (p.c is first)
-    assert!(jobs.iter().all(|j| !j.symbols.iter().any(|s| s.owner == "q" && s.name == "c")));
-    let pj: Vec<suggest::Job> = jobs.iter().filter(|j| j.key == "p" || j.key == "q").cloned().collect();
+    assert!(jobs
+        .iter()
+        .all(|j| !j.symbols.iter().any(|s| s.owner == "q" && s.name == "c")));
+    let pj: Vec<suggest::Job> = jobs
+        .iter()
+        .filter(|j| j.key == "p" || j.key == "q")
+        .cloned()
+        .collect();
     let r1 = reply_for(&pj[..1], &[(Kind::Class, "p", "", "Shape")]);
     let r2 = reply_for(&pj[1..], &[(Kind::Class, "q", "", "Square")]);
     let model = ScriptedModel::new(["this is not JSON".to_string(), r1, r2]);
@@ -226,7 +391,14 @@ fn small_budget_splits_batches() {
     let (cs, ext) = sample();
     let w = World::new(&cs, &ext, &[]);
     let jobs = suggest::collect_jobs(&w, None);
-    let one = suggest::batches(&jobs, &w, &suggest::Options { batch_tokens: 1, ..Default::default() });
+    let one = suggest::batches(
+        &jobs,
+        &w,
+        &suggest::Options {
+            batch_tokens: 1,
+            ..Default::default()
+        },
+    );
     assert_eq!(one.len(), jobs.len());
     let all = suggest::batches(&jobs, &w, &suggest::Options::default());
     assert_eq!(all.len(), 1);
@@ -239,14 +411,31 @@ fn build_fixture(work: &Path) -> Result<std::path::PathBuf, String> {
         return Err("javac/java not on PATH".into());
     }
     let classes = work.join("classes");
-    common::javac_dir(&common::fixtures_dir().join("airename"), &classes, None, "airename fixture")?;
+    common::javac_dir(
+        &common::fixtures_dir().join("airename"),
+        &classes,
+        None,
+        "airename fixture",
+    )?;
     let jar = work.join("obf.jar");
-    common::pack_jar(&classes, &jar, Some("Manifest-Version: 1.0\nMain-Class: Main\n"));
+    common::pack_jar(
+        &classes,
+        &jar,
+        Some("Manifest-Version: 1.0\nMain-Class: Main\n"),
+    );
     Ok(jar)
 }
 
 fn run_main(jar: &Path) -> Result<String, String> {
-    common::run(&[common::java(), "-cp".into(), jar.to_string_lossy().into_owned(), "Main".into()], "java Main")
+    common::run(
+        &[
+            common::java(),
+            "-cp".into(),
+            jar.to_string_lossy().into_owned(),
+            "Main".into(),
+        ],
+        "java Main",
+    )
 }
 
 #[test]
@@ -270,35 +459,62 @@ fn renamed_jar_keeps_behaviour() {
     let w = World::new(&classes, &ext, &classfile::manifest_classes(&jar));
     let src = common::fixtures_dir().join("airename");
     let jobs = suggest::collect_jobs(&w, Some(&src));
-    assert!(jobs.iter().any(|j| j.source.as_deref().map(|s| s.contains("abstract class a")).unwrap_or(false)));
-    let reply = reply_for(&jobs, &[
-        (Kind::Class, "a", "", "Shape"),
-        (Kind::Class, "k", "", "Shape"),        // clash -> Shape2
-        (Kind::Class, "f", "", "Valued"),
-        (Kind::Class, "h", "", "Base"),
-        (Kind::Class, "i", "", "Impl"),
-        (Kind::Class, "j", "", "Counter"),
-        (Kind::Field, "a", "b", "size"),
-        (Kind::Field, "k", "x", "size"),        // inherited name -> size2
-        (Kind::Field, "j", "a", "count"),
-        (Kind::Method, "a", "c", "area"),       // k.c follows
-        (Kind::Method, "a", "d", "doubled"),
-        (Kind::Method, "f", "g", "value"),      // h.g follows through i
-        (Kind::Method, "h", "g", "compute"),    // same group -> rejected
-        (Kind::Method, "j", "b", "run"),        // would override Runnable.run -> run2
-        (Kind::Method, "e", "a", "five"),
-    ]);
+    assert!(jobs.iter().any(|j| j
+        .source
+        .as_deref()
+        .map(|s| s.contains("abstract class a"))
+        .unwrap_or(false)));
+    let reply = reply_for(
+        &jobs,
+        &[
+            (Kind::Class, "a", "", "Shape"),
+            (Kind::Class, "k", "", "Shape"), // clash -> Shape2
+            (Kind::Class, "f", "", "Valued"),
+            (Kind::Class, "h", "", "Base"),
+            (Kind::Class, "i", "", "Impl"),
+            (Kind::Class, "j", "", "Counter"),
+            (Kind::Field, "a", "b", "size"),
+            (Kind::Field, "k", "x", "size"), // inherited name -> size2
+            (Kind::Field, "j", "a", "count"),
+            (Kind::Method, "a", "c", "area"), // k.c follows
+            (Kind::Method, "a", "d", "doubled"),
+            (Kind::Method, "f", "g", "value"), // h.g follows through i
+            (Kind::Method, "h", "g", "compute"), // same group -> rejected
+            (Kind::Method, "j", "b", "run"),   // would override Runnable.run -> run2
+            (Kind::Method, "e", "a", "five"),
+        ],
+    );
     let model = ScriptedModel::new([reply]);
     let mut glossary = BTreeMap::new();
-    let (entries, rep) = suggest::run(&model, &w, &jobs, &suggest::Options::default(), &mut glossary);
+    let (entries, rep) = suggest::run(
+        &model,
+        &w,
+        &jobs,
+        &suggest::Options::default(),
+        &mut glossary,
+    );
     assert_eq!(rep.requests, 1, "all classes fit one batch");
-    assert!(!jobs.iter().any(|j| j.symbols.iter().any(|s| s.kind == Kind::Class && s.owner == "e")), "locked class offered");
+    assert!(
+        !jobs.iter().any(|j| j
+            .symbols
+            .iter()
+            .any(|s| s.kind == Kind::Class && s.owner == "e")),
+        "locked class offered"
+    );
     let mut entries = entries;
     entries.push(entry(Kind::Class, "e", "", "", "Loader")); // a hand edit for a locked class
-    let map = NameMap { version: 1, jar_sha256: String::new(), entries };
+    let map = NameMap {
+        version: 1,
+        jar_sha256: String::new(),
+        entries,
+    };
     let plan = names::plan(&w, &map);
     let st = |k, o: &str, n: &str| status(&plan, k, o, n).to_string();
-    assert!(st(Kind::Class, "e", "").contains("string constant"), "{}", st(Kind::Class, "e", ""));
+    assert!(
+        st(Kind::Class, "e", "").contains("string constant"),
+        "{}",
+        st(Kind::Class, "e", "")
+    );
     assert!(st(Kind::Method, "h", "g").contains("already named `value`"));
     assert!(st(Kind::Method, "j", "b").starts_with("applied as run2"));
     assert!(st(Kind::Field, "k", "x").starts_with("applied as size2"));
@@ -311,8 +527,14 @@ fn renamed_jar_keeps_behaviour() {
     assert_eq!(after, before, "dispatch must be unchanged");
 
     let renamed = classfile::read_jar(&out).unwrap();
-    for c in ["Shape", "Shape2", "Valued", "Base", "Impl", "Counter", "e", "Main"] {
-        assert!(renamed.contains_key(c), "missing class {c}: {:?}", renamed.keys().collect::<Vec<_>>());
+    for c in [
+        "Shape", "Shape2", "Valued", "Base", "Impl", "Counter", "e", "Main",
+    ] {
+        assert!(
+            renamed.contains_key(c),
+            "missing class {c}: {:?}",
+            renamed.keys().collect::<Vec<_>>()
+        );
     }
     let has = |c: &str, m: &str| renamed[c].methods.iter().any(|x| x.name == m);
     assert!(has("Shape", "area") && has("Shape2", "area") && has("Shape", "doubled"));
@@ -344,7 +566,8 @@ fn annotated_source_still_compiles() {
     let dir = work.join("src");
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("a.java"), &out).unwrap();
-    common::javac_dir(&dir, &work.join("classes"), None, "annotated").expect("annotated source compiles");
+    common::javac_dir(&dir, &work.join("classes"), None, "annotated")
+        .expect("annotated source compiles");
     let _ = std::fs::remove_dir_all(&work);
 }
 

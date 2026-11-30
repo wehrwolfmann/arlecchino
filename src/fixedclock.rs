@@ -38,7 +38,11 @@ pub const ENV_FLAG: &str = "ARLECCHINO_FIXED_CLOCK";
 
 pub fn env_enabled() -> bool {
     matches!(
-        std::env::var(ENV_FLAG).unwrap_or_default().trim().to_lowercase().as_str(),
+        std::env::var(ENV_FLAG)
+            .unwrap_or_default()
+            .trim()
+            .to_lowercase()
+            .as_str(),
         "1" | "true" | "yes" | "on"
     )
 }
@@ -74,7 +78,11 @@ pub fn compile_helper(root: Option<&Path>) -> String {
     }
     let outdir = rename::helper_classes_dir(root);
     let _ = std::fs::create_dir_all(&outdir);
-    let cp = jars.iter().map(|j| j.to_string_lossy().into_owned()).collect::<Vec<_>>().join(util::PATHSEP);
+    let cp = jars
+        .iter()
+        .map(|j| j.to_string_lossy().into_owned())
+        .collect::<Vec<_>>()
+        .join(util::PATHSEP);
     let argv = vec![
         util::tool("ARLECCHINO_JAVAC", "javac"),
         "-nowarn".into(),
@@ -89,7 +97,14 @@ pub fn compile_helper(root: Option<&Path>) -> String {
     if r.success() && helper_compiled(root) {
         format!("ok ({})", helper_class_file(root).display())
     } else {
-        let tail: String = r.stderr.trim().lines().rev().take(2).collect::<Vec<_>>().join(" | ");
+        let tail: String = r
+            .stderr
+            .trim()
+            .lines()
+            .rev()
+            .take(2)
+            .collect::<Vec<_>>()
+            .join(" | ");
         format!("FAILED ({tail})")
     }
 }
@@ -140,8 +155,15 @@ pub fn transform(
         );
         return None;
     }
-    let mut cp: Vec<String> = jars.iter().map(|j| j.to_string_lossy().into_owned()).collect();
-    cp.push(rename::helper_classes_dir(root).to_string_lossy().into_owned());
+    let mut cp: Vec<String> = jars
+        .iter()
+        .map(|j| j.to_string_lossy().into_owned())
+        .collect();
+    cp.push(
+        rename::helper_classes_dir(root)
+            .to_string_lossy()
+            .into_owned(),
+    );
     if let Some(p) = out_jar.parent() {
         let _ = std::fs::create_dir_all(p);
     }
@@ -155,7 +177,10 @@ pub fn transform(
     if !api.is_empty() {
         argv.push("--cp".into());
         argv.push(
-            api.iter().map(|p| p.to_string_lossy().into_owned()).collect::<Vec<_>>().join(util::PATHSEP),
+            api.iter()
+                .map(|p| p.to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+                .join(util::PATHSEP),
         );
     }
     if recompute_frames {
@@ -170,7 +195,16 @@ pub fn transform(
         return None;
     }
     if !r.success() || !out_jar.exists() {
-        let tail: String = r.stderr.trim().chars().rev().take(300).collect::<String>().chars().rev().collect();
+        let tail: String = r
+            .stderr
+            .trim()
+            .chars()
+            .rev()
+            .take(300)
+            .collect::<String>()
+            .chars()
+            .rev()
+            .collect();
         println!("   fixed-clock: FAILED ({tail}); using original jar.");
         return None;
     }
@@ -195,7 +229,10 @@ pub fn maybe_transform(jar: &Path, workdir: &Path, root: Option<&Path>, enabled:
         return jar.to_path_buf();
     }
     let _ = std::fs::create_dir_all(workdir);
-    let stem = jar.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let stem = jar
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
     let out_jar = workdir.join(format!("{stem}.fixedclock.jar"));
     transform(jar, &out_jar, root, false).unwrap_or_else(|| jar.to_path_buf())
 }

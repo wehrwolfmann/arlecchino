@@ -26,7 +26,10 @@ pub const HELPER_SOURCE: &str = include_str!("../assets/MemberRenamer.java");
 fn candidate_roots(root: Option<&Path>) -> Vec<PathBuf> {
     let mut roots: Vec<PathBuf> = Vec::new();
     let default = engines_root_default();
-    for p in [root.map(|p| p.to_path_buf()), Some(default)].into_iter().flatten() {
+    for p in [root.map(|p| p.to_path_buf()), Some(default)]
+        .into_iter()
+        .flatten()
+    {
         if !roots.contains(&p) {
             roots.push(p);
         }
@@ -87,7 +90,9 @@ pub fn helper_compiled(root: Option<&Path>) -> bool {
 /// in this binary (an older install, or a newer one from another checkout).
 pub fn helper_stale(root: Option<&Path>) -> bool {
     let src = asm_dir(root).join(format!("{HELPER_CLASS}.java"));
-    std::fs::read_to_string(src).map(|s| s != HELPER_SOURCE).unwrap_or(true)
+    std::fs::read_to_string(src)
+        .map(|s| s != HELPER_SOURCE)
+        .unwrap_or(true)
 }
 
 /// A helper built from another version of the source would plan other renames than
@@ -97,7 +102,10 @@ fn refresh_helper(root: Option<&Path>) {
     static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _guard = LOCK.lock().unwrap_or_else(|e| e.into_inner());
     if !asm_jars(root).is_empty() && (!helper_compiled(root) || helper_stale(root)) {
-        println!("   member-rename: helper out of date — {}", compile_helper(root));
+        println!(
+            "   member-rename: helper out of date — {}",
+            compile_helper(root)
+        );
     }
 }
 
@@ -145,10 +153,19 @@ pub fn compile_helper(root: Option<&Path>) -> String {
     ];
     let r = util::run_capture_in(&argv, None, Some(&outdir));
     let published = dir.join(format!("{HELPER_CLASS}.java"));
-    let ok = r.status == Some(0) && helper_compiled(root) && std::fs::rename(&src, &published).is_ok();
+    let ok =
+        r.status == Some(0) && helper_compiled(root) && std::fs::rename(&src, &published).is_ok();
     let _ = std::fs::remove_dir_all(&src_dir);
     if !ok {
-        let tail: String = r.stderr.chars().rev().take(500).collect::<String>().chars().rev().collect();
+        let tail: String = r
+            .stderr
+            .chars()
+            .rev()
+            .take(500)
+            .collect::<String>()
+            .chars()
+            .rev()
+            .collect();
         return format!("FAILED javac: {tail}");
     }
     format!("ok (compiled -> {})", outdir.display())
@@ -165,10 +182,12 @@ fn u32(data: &[u8], off: usize) -> Option<usize> {
     if off + 4 > data.len() {
         return None;
     }
-    Some(((data[off] as usize) << 24)
-        | ((data[off + 1] as usize) << 16)
-        | ((data[off + 2] as usize) << 8)
-        | data[off + 3] as usize)
+    Some(
+        ((data[off] as usize) << 24)
+            | ((data[off + 1] as usize) << 16)
+            | ((data[off + 2] as usize) << 8)
+            | data[off + 3] as usize,
+    )
 }
 
 /// Return ({index: utf8}, offset_after_pool).
@@ -187,7 +206,10 @@ fn parse_constant_pool(data: &[u8]) -> Option<(HashMap<usize, String>, usize)> {
                 if off + ln > data.len() {
                     return None;
                 }
-                cp.insert(i, String::from_utf8_lossy(&data[off..off + ln]).into_owned());
+                cp.insert(
+                    i,
+                    String::from_utf8_lossy(&data[off..off + ln]).into_owned(),
+                );
                 off += ln;
             }
             5 | 6 => {
@@ -205,7 +227,11 @@ fn parse_constant_pool(data: &[u8]) -> Option<(HashMap<usize, String>, usize)> {
 }
 
 /// Read one field_info/method_info. Returns (new_off, name, descriptor).
-fn read_member(data: &[u8], mut off: usize, cp: &HashMap<usize, String>) -> Option<(usize, String, String)> {
+fn read_member(
+    data: &[u8],
+    mut off: usize,
+    cp: &HashMap<usize, String>,
+) -> Option<(usize, String, String)> {
     off += 2; // access_flags
     let name = cp.get(&u16(data, off)?).cloned().unwrap_or_default();
     off += 2;
@@ -341,7 +367,10 @@ pub fn run_renamer(
         );
         return None;
     }
-    let mut cp_parts: Vec<String> = jars.iter().map(|j| j.to_string_lossy().into_owned()).collect();
+    let mut cp_parts: Vec<String> = jars
+        .iter()
+        .map(|j| j.to_string_lossy().into_owned())
+        .collect();
     cp_parts.push(helper_classes_dir(root).to_string_lossy().into_owned());
     let cp = cp_parts.join(PATHSEP);
     let java = util::tool("ARLECCHINO_JAVA", "java");
@@ -367,7 +396,16 @@ pub fn run_renamer(
         return None;
     }
     if r.status != Some(0) || !out_jar.exists() {
-        let tail: String = r.stderr.trim().chars().rev().take(300).collect::<String>().chars().rev().collect();
+        let tail: String = r
+            .stderr
+            .trim()
+            .chars()
+            .rev()
+            .take(300)
+            .collect::<String>()
+            .chars()
+            .rev()
+            .collect();
         println!("   member-rename: FAILED ({tail}); using original jar.");
         return None;
     }
@@ -384,11 +422,16 @@ fn rename_if_needed(
     root: Option<&Path>,
     framework_cp: Option<&str>,
 ) -> Option<(PathBuf, Option<PathBuf>)> {
-    let stem = jar.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let stem = jar
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
     let out_jar = workdir.join(format!("{stem}.renamed.jar"));
     let mapping = workdir.join(format!("{stem}.rename-map.txt"));
     let res = run_renamer(jar, &out_jar, &mapping, root, framework_cp, false)?;
-    let planned = std::fs::read_to_string(&mapping).map(|t| t.contains("->")).unwrap_or(false);
+    let planned = std::fs::read_to_string(&mapping)
+        .map(|t| t.contains("->"))
+        .unwrap_or(false);
     if !planned {
         let _ = std::fs::remove_file(&out_jar);
         let _ = std::fs::remove_file(&mapping);
@@ -482,7 +525,10 @@ pub fn maybe_rename(
         );
     }
 
-    let stem = jar.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let stem = jar
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
     let out_jar = workdir.join(format!("{stem}.renamed.jar"));
     let mapping = workdir.join(format!("{stem}.rename-map.txt"));
     match run_renamer(jar, &out_jar, &mapping, root, framework_cp, flatten) {

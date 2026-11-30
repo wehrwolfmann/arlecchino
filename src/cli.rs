@@ -9,7 +9,7 @@
 //! Backward compatibility: `arlecchino <something.jar>` is treated as
 //! `decompile <jar>`.
 
-use crate::config::{load_engines, engines_root_default};
+use crate::config::{engines_root_default, load_engines};
 use crate::emulate::{emulate, find_freej2me};
 use crate::i18n::tf;
 use crate::roundtrip::RoundTrip;
@@ -338,7 +338,13 @@ fn cmd_decompile(a: &DecompileArgs) -> i32 {
                 errors.push((n.clone(), e));
             }
         }
-        per_class.insert(c.clone(), PerClass { clean_engines: clean, errors });
+        per_class.insert(
+            c.clone(),
+            PerClass {
+                clean_engines: clean,
+                errors,
+            },
+        );
     }
 
     let names_rank: Vec<(&String, &core::EngineData)> = ranking
@@ -403,8 +409,7 @@ fn cmd_decompile(a: &DecompileArgs) -> i32 {
         // CONFIG order, like the reference implementation's `data.items()` — not the
         // ranking, and not the alphabetical order of the by-name map.
         let names: Vec<&String> = core::names_in_config_order(&data);
-        let known: HashSet<&String> =
-            names.iter().flat_map(|n| data[*n].files.keys()).collect();
+        let known: HashSet<&String> = names.iter().flat_map(|n| data[*n].files.keys()).collect();
         // classes the merge autofixed (merge_log line: "REL: <- ENG+autofix(...)")
         let mut autofixed: Vec<String> = merge_log
             .iter()
@@ -476,7 +481,9 @@ fn cmd_decompile(a: &DecompileArgs) -> i32 {
                         "  {rel}: autofix flagged as drifting but raw variant scores \
                          worse ({} > {cur_score}) — KEPT (invariant: never accept a \
                          worse result)",
-                        best_raw_score.map(|v| v.to_string()).unwrap_or_else(|| "None".into())
+                        best_raw_score
+                            .map(|v| v.to_string())
+                            .unwrap_or_else(|| "None".into())
                     );
                 }
             }
@@ -493,8 +500,11 @@ fn cmd_decompile(a: &DecompileArgs) -> i32 {
     if let Some(md) = &merged_dir {
         if !a.no_roundtrip {
             println!("\n== ROUND-TRIP CHECK ==");
-            let broken: HashSet<String> =
-                per_iso.iter().filter(|(_, e)| **e != 0).map(|(r, _)| r.clone()).collect();
+            let broken: HashSet<String> = per_iso
+                .iter()
+                .filter(|(_, e)| **e != 0)
+                .map(|(r, _)| r.clone())
+                .collect();
             let (ndrop, dropped) =
                 core::compile_best_effort(md, Some(&jar), classpath.as_deref(), Some(&broken));
             if !dropped.is_empty() {
@@ -511,7 +521,9 @@ fn cmd_decompile(a: &DecompileArgs) -> i32 {
             r.excluded_broken = ds;
             println!(
                 "  coverage: {}/{} classes ({}%)",
-                r.present, r.total_original, fmt_pct(r.coverage_pct)
+                r.present,
+                r.total_original,
+                fmt_pct(r.coverage_pct)
             );
             if !r.missing.is_empty() {
                 println!("  MISSING compiled classes: {}", r.missing.join(", "));
@@ -534,9 +546,11 @@ fn cmd_decompile(a: &DecompileArgs) -> i32 {
 
     // ── semantic round-trip (optional, off by default) ──────────────────────
     let mut semdiff_report: Option<crate::semdiff::SemdiffReport> = None;
-    if let (true, Some(md), false) =
-        (a.semdiff || a.reject_semantic_drift, merged_dir.as_ref(), a.no_roundtrip)
-    {
+    if let (true, Some(md), false) = (
+        a.semdiff || a.reject_semantic_drift,
+        merged_dir.as_ref(),
+        a.no_roundtrip,
+    ) {
         println!("\n== SEMANTIC ROUND-TRIP (semdiff) ==");
         let classes_dir = md.join("_classes");
         // skip classes that did not recompile (their .class is the seeded
@@ -547,7 +561,9 @@ fn cmd_decompile(a: &DecompileArgs) -> i32 {
                 r.excluded_broken
                     .iter()
                     .map(|rel| {
-                        rel.strip_suffix(".java").unwrap_or(rel).replace(std::path::MAIN_SEPARATOR, "/")
+                        rel.strip_suffix(".java")
+                            .unwrap_or(rel)
+                            .replace(std::path::MAIN_SEPARATOR, "/")
                     })
                     .collect()
             })
@@ -665,12 +681,26 @@ fn cmd_decompile(a: &DecompileArgs) -> i32 {
         serde_json::to_string_pretty(&report).unwrap_or_default(),
     );
     write_md(
-        &out, &jar, &ranking, &best_base, merged_total, &merge_log, &per_class, &all_classes,
-        rt.as_ref(), metrics.as_ref(),
+        &out,
+        &jar,
+        &ranking,
+        &best_base,
+        merged_total,
+        &merge_log,
+        &per_class,
+        &all_classes,
+        rt.as_ref(),
+        metrics.as_ref(),
     );
     println!(
         "\n{}",
-        tf("done_merged", &[&merged_dir.as_ref().map(|p| p.display().to_string()).unwrap_or_else(|| "None".into())])
+        tf(
+            "done_merged",
+            &[&merged_dir
+                .as_ref()
+                .map(|p| p.display().to_string())
+                .unwrap_or_else(|| "None".into())]
+        )
     );
     println!(
         "{}",
@@ -807,7 +837,9 @@ fn write_md(
         md.push(String::new());
         md.push(format!(
             "- coverage: {}/{} ({}%)",
-            r.present, r.total_original, fmt_pct(r.coverage_pct)
+            r.present,
+            r.total_original,
+            fmt_pct(r.coverage_pct)
         ));
         md.push(format!(
             "- missing: {}",
@@ -906,7 +938,9 @@ fn opt_i64(v: Option<i64>) -> String {
 }
 
 fn file_name(p: &Path) -> String {
-    p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+    p.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
 }
 
 // ───────────────────────────── setup ────────────────────────────────────────
@@ -976,8 +1010,21 @@ pub fn main(argv: Option<Vec<String>>) -> i32 {
     // backward-compat: `arlecchino foo.jar ...` == `arlecchino decompile foo.jar ...`
     if let Some(first) = argv.first() {
         if !first.starts_with('-')
-            && !["decompile", "setup", "emulate", "run", "difftest", "ai-fix", "ai-rename", "ai-annotate", "apply-names", "port-rust", "trace-diff", "frame-diff"]
-                .contains(&first.as_str())
+            && ![
+                "decompile",
+                "setup",
+                "emulate",
+                "run",
+                "difftest",
+                "ai-fix",
+                "ai-rename",
+                "ai-annotate",
+                "apply-names",
+                "port-rust",
+                "trace-diff",
+                "frame-diff",
+            ]
+            .contains(&first.as_str())
         {
             argv.insert(0, "decompile".into());
         }
@@ -1149,7 +1196,11 @@ fn cmd_run(a: &RunArgs) -> i32 {
         println!("   MIDP call trace -> {}", p.display());
         p
     });
-    println!("== arlecchino run :: {} via {} ==", file_name(&game), midp_rt.display());
+    println!(
+        "== arlecchino run :: {} via {} ==",
+        file_name(&game),
+        midp_rt.display()
+    );
     midprun::run_midlet(
         &game,
         &midp_rt,
@@ -1193,7 +1244,11 @@ fn cmd_difftest(a: &DifftestArgs) -> i32 {
         }
     }
     if !dt::ENGINES.contains(&a.engine.as_str()) {
-        println!("unknown --engine {:?} (choose from {:?})", a.engine, dt::ENGINES);
+        println!(
+            "unknown --engine {:?} (choose from {:?})",
+            a.engine,
+            dt::ENGINES
+        );
         return 2;
     }
 
@@ -1265,7 +1320,11 @@ fn cmd_difftest(a: &DifftestArgs) -> i32 {
         }
         println!(
             "\n== CROSS-ENGINE: {} ==",
-            if cmp.agree { "AGREE (structure matches softly)" } else { "DIVERGE" }
+            if cmp.agree {
+                "AGREE (structure matches softly)"
+            } else {
+                "DIVERGE"
+            }
         );
         for r in &cmp.reasons {
             println!("  ✗ {r}");
@@ -1283,14 +1342,20 @@ fn cmd_difftest(a: &DifftestArgs) -> i32 {
             file_name(&orig),
             a.engine
         );
-        let (cmp, run_a, run_b) =
-            match dt::calibrate(&orig, &out, inputs.as_deref(), &a.engine, fixed_clock, &opts) {
-                Ok(v) => v,
-                Err(e) => {
-                    println!("difftest unavailable: {e}");
-                    return 2;
-                }
-            };
+        let (cmp, run_a, run_b) = match dt::calibrate(
+            &orig,
+            &out,
+            inputs.as_deref(),
+            &a.engine,
+            fixed_clock,
+            &opts,
+        ) {
+            Ok(v) => v,
+            Err(e) => {
+                println!("difftest unavailable: {e}");
+                return 2;
+            }
+        };
         for r in [&run_a, &run_b] {
             if let Some(e) = &r.error {
                 println!("  run {} FAILED: {e}", r.label);
@@ -1350,7 +1415,11 @@ fn cmd_difftest(a: &DifftestArgs) -> i32 {
     };
     println!(
         "\n== VERDICT: {} ==",
-        if verdict.passed { "PASS (matches within noise)" } else { "FAIL" }
+        if verdict.passed {
+            "PASS (matches within noise)"
+        } else {
+            "FAIL"
+        }
     );
     for r in &verdict.reasons {
         println!("  ✗ {r}");

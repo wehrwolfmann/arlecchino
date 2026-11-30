@@ -27,10 +27,16 @@ pub struct ChatMessage {
 
 impl ChatMessage {
     pub fn user(content: impl Into<String>) -> Self {
-        ChatMessage { role: Role::User, content: content.into() }
+        ChatMessage {
+            role: Role::User,
+            content: content.into(),
+        }
     }
     pub fn assistant(content: impl Into<String>) -> Self {
-        ChatMessage { role: Role::Assistant, content: content.into() }
+        ChatMessage {
+            role: Role::Assistant,
+            content: content.into(),
+        }
     }
 }
 
@@ -99,7 +105,9 @@ impl ChatModel for ScriptedModel {
                 *last = Some(r.clone());
                 r
             }
-            None => last.clone().unwrap_or_else(|| Err("scripted model: no replies".into())),
+            None => last
+                .clone()
+                .unwrap_or_else(|| Err("scripted model: no replies".into())),
         }
     }
 }

@@ -47,9 +47,8 @@ static ERR_LINE_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?m)^(.*?\.java):(\d+): error: ").unwrap());
 static PACKAGE_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?m)^\s*package\s+([\w.$]+)\s*;").unwrap());
-static TYPE_DECL_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"\b(?:class|interface|enum)\s+([A-Za-z_$][\w$]*)").unwrap()
-});
+static TYPE_DECL_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\b(?:class|interface|enum)\s+([A-Za-z_$][\w$]*)").unwrap());
 static IDENT_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*").unwrap());
 static FENCE_RE: LazyLock<Regex> =
@@ -193,7 +192,12 @@ pub fn compile_one(text: &str, rel: &str, api_cp: &str, dir: &Path) -> Compiled 
     }
     error_lines.sort_unstable();
     error_lines.dedup();
-    Compiled { errors, log, error_lines, classes }
+    Compiled {
+        errors,
+        log,
+        error_lines,
+        classes,
+    }
 }
 
 // ───────────────────────────── context: variant diffs ───────────────────────
@@ -423,7 +427,10 @@ pub fn render_variant_diffs(
             shown += 1;
         }
         if shown < hunks.len() {
-            out.push_str(&format!("  [... {} more region(s) omitted ...]\n", hunks.len() - shown));
+            out.push_str(&format!(
+                "  [... {} more region(s) omitted ...]\n",
+                hunks.len() - shown
+            ));
         }
     }
     out
@@ -461,7 +468,11 @@ pub fn referenced_classes(text: &str, rel: &str, jar_classes: &BTreeSet<String>)
             hit = Some(as_bin);
         } else {
             let first = tok.split('.').next().unwrap_or(tok);
-            let local = if my_pkg.is_empty() { first.to_string() } else { format!("{my_pkg}/{first}") };
+            let local = if my_pkg.is_empty() {
+                first.to_string()
+            } else {
+                format!("{my_pkg}/{first}")
+            };
             if jar_classes.contains(&local) {
                 hit = Some(local);
             } else if let Some(imp) = imports.iter().find(|i| i.rsplit('/').next() == Some(first)) {
@@ -494,14 +505,20 @@ fn javap(args: &[&str], cp: &str, classes: &[String]) -> Option<String> {
     if r.spawn_err.is_some() || r.stdout.trim().is_empty() {
         return None;
     }
-    Some(r.stdout.replace("Compiled from \"", "// compiled from \"").replace("\r", ""))
+    Some(
+        r.stdout
+            .replace("Compiled from \"", "// compiled from \"")
+            .replace("\r", ""),
+    )
 }
 
 /// `javap -p` of `classes`, stopping before `budget` characters.
 pub fn signatures(cp: &str, classes: &[String], budget: usize) -> String {
     let mut out = String::new();
     for c in classes {
-        let Some(s) = javap(&["-p"], cp, std::slice::from_ref(c)) else { continue };
+        let Some(s) = javap(&["-p"], cp, std::slice::from_ref(c)) else {
+            continue;
+        };
         if !out.is_empty() && out.len() + s.len() > budget {
             out.push_str("// [... further referenced classes omitted ...]\n");
             break;
@@ -513,8 +530,15 @@ pub fn signatures(cp: &str, classes: &[String], budget: usize) -> String {
 
 /// Bytecode (`javap -c -p`) of the methods of `binary` whose names are in `names`,
 /// at most `max_lines` lines in total.
-pub fn method_bytecode(cp: &str, binary: &str, names: &BTreeSet<String>, max_lines: usize) -> String {
-    let Some(dis) = javap(&["-c", "-p"], cp, &[binary.to_string()]) else { return String::new() };
+pub fn method_bytecode(
+    cp: &str,
+    binary: &str,
+    names: &BTreeSet<String>,
+    max_lines: usize,
+) -> String {
+    let Some(dis) = javap(&["-c", "-p"], cp, &[binary.to_string()]) else {
+        return String::new();
+    };
     let mut out = String::new();
     let mut lines_out = 0usize;
     let mut take = false;
@@ -524,8 +548,14 @@ pub fn method_bytecode(cp: &str, binary: &str, names: &BTreeSet<String>, max_lin
         // member headers sit at indent 2 and end with ';' (javap -c style)
         if indent == 2 && t.ends_with(';') {
             take = names.iter().any(|n| {
-                let n = if n == "<init>" { binary.rsplit('/').next().unwrap_or(n) } else { n.as_str() };
-                t.contains(&format!(" {n}(")) || t.contains(&format!(".{n}(")) || t.starts_with(&format!("{n}("))
+                let n = if n == "<init>" {
+                    binary.rsplit('/').next().unwrap_or(n)
+                } else {
+                    n.as_str()
+                };
+                t.contains(&format!(" {n}("))
+                    || t.contains(&format!(".{n}("))
+                    || t.starts_with(&format!("{n}("))
             });
         }
         if take {
@@ -577,7 +607,12 @@ pub struct ClassInput {
 }
 
 /// Build the first user message for `input`, given its current compile result.
-pub fn initial_prompt(ws: &Workspace, input: &ClassInput, comp: &Compiled, opts: &Options) -> String {
+pub fn initial_prompt(
+    ws: &Workspace,
+    input: &ClassInput,
+    comp: &Compiled,
+    opts: &Options,
+) -> String {
     let binary = input.rel.strip_suffix(".java").unwrap_or(&input.rel);
     let jar_cp = ws.jar.to_string_lossy().into_owned();
     let all = jar_classes(&ws.jar);
@@ -595,7 +630,12 @@ pub fn initial_prompt(ws: &Workspace, input: &ClassInput, comp: &Compiled, opts:
         p.push('\n');
     }
     p.push_str("```\n\n");
-    let diffs = render_variant_diffs(&input.current, &input.variants, &comp.error_lines, opts.diff_budget);
+    let diffs = render_variant_diffs(
+        &input.current,
+        &input.variants,
+        &comp.error_lines,
+        opts.diff_budget,
+    );
     if !diffs.trim().is_empty() {
         p.push_str(
             "## Other decompilers' variants of this class (only the regions that differ; \
@@ -655,13 +695,19 @@ pub fn extract_java(reply: &str) -> Option<String> {
 
 fn package_of(text: &str) -> String {
     let masked = autofix::mask_literals(text);
-    PACKAGE_RE.captures(&masked).map(|c| c[1].to_string()).unwrap_or_default()
+    PACKAGE_RE
+        .captures(&masked)
+        .map(|c| c[1].to_string())
+        .unwrap_or_default()
 }
 
 /// Type names declared in `text` (masked, so literals/comments cannot fake one).
 fn declared_types(text: &str) -> BTreeSet<String> {
     let masked = autofix::mask_literals(text);
-    TYPE_DECL_RE.captures_iter(&masked).map(|c| c[1].to_string()).collect()
+    TYPE_DECL_RE
+        .captures_iter(&masked)
+        .map(|c| c[1].to_string())
+        .collect()
 }
 
 /// Does `cand` still declare the package and the file's top-level type?
@@ -673,7 +719,10 @@ pub fn same_unit(rel: &str, current: &str, cand: &str) -> Result<(), String> {
             package_of(cand)
         ));
     }
-    let stem = Path::new(rel).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let stem = Path::new(rel)
+        .file_stem()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
     if !declared_types(cand).contains(&stem) {
         return Err(format!("top-level type `{stem}` is no longer declared"));
     }
@@ -698,15 +747,21 @@ pub enum Gate {
 /// classes) with the ones compiled into `classes`.
 pub fn semantic_gate(ws: &Workspace, rel: &str, classes: &Path, enabled: bool) -> Gate {
     if !enabled {
-        return Gate::Unavailable { why: "disabled (--no-semantic-gate)".into() };
+        return Gate::Unavailable {
+            why: "disabled (--no-semantic-gate)".into(),
+        };
     }
     if !semdiff::javap_available() {
-        return Gate::Unavailable { why: "javap not found".into() };
+        return Gate::Unavailable {
+            why: "javap not found".into(),
+        };
     }
     let binary = rel.strip_suffix(".java").unwrap_or(rel);
     let all = jar_classes(&ws.jar);
     if !all.contains(binary) {
-        return Gate::Unavailable { why: "class not present in the jar".into() };
+        return Gate::Unavailable {
+            why: "class not present in the jar".into(),
+        };
     }
     let rev = semdiff::load_reverse_map(ws.mapping.as_deref());
     let orig_cp = ws.jar.to_string_lossy().into_owned();
@@ -714,13 +769,18 @@ pub fn semantic_gate(ws: &Workspace, rel: &str, classes: &Path, enabled: bool) -
     let mut details = Vec::new();
     let mut checked = 0usize;
     let prefix = format!("{binary}$");
-    for bn in all.iter().filter(|b| b.as_str() == binary || b.starts_with(&prefix)) {
+    for bn in all
+        .iter()
+        .filter(|b| b.as_str() == binary || b.starts_with(&prefix))
+    {
         if !classes.join(format!("{bn}.class")).exists() {
             details.push(format!("class {bn}: not produced by the candidate"));
             continue;
         }
         let Some(a) = semdiff::disassemble(&orig_cp, bn, &rev) else {
-            return Gate::Unavailable { why: format!("javap failed on original {bn}") };
+            return Gate::Unavailable {
+                why: format!("javap failed on original {bn}"),
+            };
         };
         let Some(b) = semdiff::disassemble(&cand_cp, bn, &rev) else {
             details.push(format!("class {bn}: javap failed on the candidate"));
@@ -746,7 +806,9 @@ pub fn semantic_gate(ws: &Workspace, rel: &str, classes: &Path, enabled: bool) -
         }
     }
     if details.is_empty() {
-        Gate::Passed { classes_checked: checked }
+        Gate::Passed {
+            classes_checked: checked,
+        }
     } else {
         Gate::Drift { details }
     }
@@ -789,7 +851,12 @@ fn feedback_errors(comp: &Compiled) -> String {
 }
 
 fn feedback_drift(details: &[String]) -> String {
-    let mut list = details.iter().take(40).cloned().collect::<Vec<_>>().join("\n");
+    let mut list = details
+        .iter()
+        .take(40)
+        .cloned()
+        .collect::<Vec<_>>()
+        .join("\n");
     if details.len() > 40 {
         list.push_str(&format!("\n... and {} more", details.len() - 40));
     }
@@ -850,7 +917,11 @@ pub fn repair_class(
             messages.push(ChatMessage::assistant(r.clone()));
             messages.push(ChatMessage::user(f.clone()));
         }
-        let req = ChatRequest { system: SYSTEM_PROMPT.into(), messages, max_tokens: opts.max_tokens };
+        let req = ChatRequest {
+            system: SYSTEM_PROMPT.into(),
+            messages,
+            max_tokens: opts.max_tokens,
+        };
         let reply = match model.chat(&req) {
             Ok(r) => r,
             Err(e) => {
@@ -980,12 +1051,17 @@ pub fn failing_classes(ws: &Workspace, candidates: Option<&[String]>) -> Vec<(St
     let api_cp = ws.api_classpath();
     let rels: Vec<String> = match candidates {
         Some(c) => c.to_vec(),
-        None => core::collect_java(&ws.merged).into_keys().filter(|r| !r.starts_with('_')).collect(),
+        None => core::collect_java(&ws.merged)
+            .into_keys()
+            .filter(|r| !r.starts_with('_'))
+            .collect(),
     };
     let mut out = Vec::new();
     for rel in rels {
         let f = ws.merged.join(&rel);
-        let Ok(text) = util::read_text_lossy(&f) else { continue };
+        let Ok(text) = util::read_text_lossy(&f) else {
+            continue;
+        };
         let c = compile_one(&text, &rel, &api_cp, &ws.work.join("_scan"));
         if c.errors > 0 {
             out.push((rel, c.errors));
@@ -1011,7 +1087,12 @@ pub fn failing_from_report(report: &serde_json::Value) -> Option<Vec<String>> {
 
 /// Run the stage over `ws.merged`.  `candidates` narrows the scan (e.g. the merge
 /// log's failing classes); None scans every merged class.
-pub fn run(model: &dyn ChatModel, ws: &Workspace, candidates: Option<&[String]>, opts: &Options) -> Summary {
+pub fn run(
+    model: &dyn ChatModel,
+    ws: &Workspace,
+    candidates: Option<&[String]>,
+    opts: &Options,
+) -> Summary {
     let _ = std::fs::create_dir_all(&ws.work);
     let mut failing = failing_classes(ws, candidates);
     if !opts.only.is_empty() {
@@ -1038,8 +1119,19 @@ pub fn run(model: &dyn ChatModel, ws: &Workspace, candidates: Option<&[String]>,
                 }
             }
         }
-        println!("  {rel}: {errs} error(s) — asking {}", if opts.dry_run { "nobody (dry run)".to_string() } else { model.id() });
-        let input = ClassInput { rel: rel.clone(), current: current.clone(), variants };
+        println!(
+            "  {rel}: {errs} error(s) — asking {}",
+            if opts.dry_run {
+                "nobody (dry run)".to_string()
+            } else {
+                model.id()
+            }
+        );
+        let input = ClassInput {
+            rel: rel.clone(),
+            current: current.clone(),
+            variants,
+        };
         let (log, fixed) = repair_class(model, ws, &input, opts);
         if let Some(text) = fixed {
             let b = backup.join(rel);
@@ -1127,12 +1219,39 @@ fn write_journal(ws: &Workspace, s: &Summary) {
     let mut md = vec![
         "# ai-fix".to_string(),
         String::new(),
-        format!("- model: `{}`{}", s.model, if s.dry_run { " (dry run — nothing sent)" } else { "" }),
-        format!("- semantic gate: {}", if s.semantic_gate { "on" } else { "off / unavailable" }),
-        format!("- failing classes: {} -> {}", s.failing_before, s.failing_after),
-        format!("- isolated errors (attempted classes): {} -> {}", s.isolated_errors_before, s.isolated_errors_after),
-        format!("- whole-tree errors: {} -> {}", s.tree_errors_before, s.tree_errors_after),
-        format!("- accepted {}, rejected {}, attempts {}", s.accepted, s.rejected, s.attempts_total),
+        format!(
+            "- model: `{}`{}",
+            s.model,
+            if s.dry_run {
+                " (dry run — nothing sent)"
+            } else {
+                ""
+            }
+        ),
+        format!(
+            "- semantic gate: {}",
+            if s.semantic_gate {
+                "on"
+            } else {
+                "off / unavailable"
+            }
+        ),
+        format!(
+            "- failing classes: {} -> {}",
+            s.failing_before, s.failing_after
+        ),
+        format!(
+            "- isolated errors (attempted classes): {} -> {}",
+            s.isolated_errors_before, s.isolated_errors_after
+        ),
+        format!(
+            "- whole-tree errors: {} -> {}",
+            s.tree_errors_before, s.tree_errors_after
+        ),
+        format!(
+            "- accepted {}, rejected {}, attempts {}",
+            s.accepted, s.rejected, s.attempts_total
+        ),
         String::new(),
         "| class | before | after | status | attempts |".into(),
         "|---|---|---|---|---|".into(),
@@ -1239,7 +1358,10 @@ pub fn cmd_ai_fix(a: &AiFixArgs) -> i32 {
     let out = util::absolutize(Path::new(&a.out));
     let merged = out.join("merged");
     if !merged.is_dir() {
-        println!("ai-fix: {} has no merged/ tree — run `arlecchino decompile` first", out.display());
+        println!(
+            "ai-fix: {} has no merged/ tree — run `arlecchino decompile` first",
+            out.display()
+        );
         return 2;
     }
     let report: serde_json::Value = util::read_text_lossy(&out.join("report.json"))
@@ -1249,7 +1371,10 @@ pub fn cmd_ai_fix(a: &AiFixArgs) -> i32 {
     let jar = match report.get("jar").and_then(|v| v.as_str()) {
         Some(j) if Path::new(j).exists() => PathBuf::from(j),
         _ => {
-            println!("ai-fix: report.json in {} names no existing jar", out.display());
+            println!(
+                "ai-fix: report.json in {} names no existing jar",
+                out.display()
+            );
             return 2;
         }
     };
@@ -1295,7 +1420,14 @@ pub fn cmd_ai_fix(a: &AiFixArgs) -> i32 {
 
     println!("== Arlecchino ai-fix :: {} ==", out.display());
     println!("   jar: {}", jar.display());
-    println!("   engines: {}", engine_dirs.iter().map(|(n, _)| n.as_str()).collect::<Vec<_>>().join(", "));
+    println!(
+        "   engines: {}",
+        engine_dirs
+            .iter()
+            .map(|(n, _)| n.as_str())
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
     println!("   model: {} @ {}", cfg.id(), cfg.endpoint());
     if !a.dry_run && cfg.is_remote() {
         println!(
@@ -1355,7 +1487,10 @@ pub fn cmd_ai_fix(a: &AiFixArgs) -> i32 {
     };
 
     println!("\n== ai-fix RESULT ==");
-    println!("   failing classes: {} -> {}", summary.failing_before, summary.failing_after);
+    println!(
+        "   failing classes: {} -> {}",
+        summary.failing_before, summary.failing_after
+    );
     println!(
         "   isolated errors: {} -> {}   whole-tree errors: {} -> {}",
         summary.isolated_errors_before,
@@ -1368,7 +1503,10 @@ pub fn cmd_ai_fix(a: &AiFixArgs) -> i32 {
         summary.accepted, summary.rejected, summary.attempts_total
     );
     if a.dry_run {
-        println!("   dry run: prompts in {}", ws.work.join("prompts").display());
+        println!(
+            "   dry run: prompts in {}",
+            ws.work.join("prompts").display()
+        );
     }
     println!("   journal: {}", ws.work.join("report.md").display());
     0
@@ -1415,18 +1553,28 @@ mod tests {
         let cur = "package p;\nclass Foo {}\n";
         assert!(same_unit("p/Foo.java", cur, "package p;\nclass Foo { int a; }\n").is_ok());
         assert!(same_unit("p/Foo.java", cur, "package q;\nclass Foo {}\n").is_err());
-        assert!(same_unit("p/Foo.java", cur, "package p;\nclass Bar {}\n// class Foo\n").is_err());
+        assert!(same_unit(
+            "p/Foo.java",
+            cur,
+            "package p;\nclass Bar {}\n// class Foo\n"
+        )
+        .is_err());
     }
 
     #[test]
     fn references_resolve_default_and_named_packages() {
-        let jar: BTreeSet<String> =
-            ["a", "b", "c", "pk/Util", "pk/Me", "pk/Me$1"].iter().map(|s| s.to_string()).collect();
+        let jar: BTreeSet<String> = ["a", "b", "c", "pk/Util", "pk/Me", "pk/Me$1"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
         let text = "package pk;\nclass Me { a f; Util u; String s = \"b\"; Me$1 x; }\n";
         let r = referenced_classes(text, "pk/Me.java", &jar);
         // `a` is a default-package class, not visible from pk by simple name
         assert_eq!(r, vec!["pk/Util".to_string()]);
         let text2 = "class c { a x; a y; b z; }\n";
-        assert_eq!(referenced_classes(text2, "c.java", &jar), vec!["a".to_string(), "b".to_string()]);
+        assert_eq!(
+            referenced_classes(text2, "c.java", &jar),
+            vec!["a".to_string(), "b".to_string()]
+        );
     }
 }

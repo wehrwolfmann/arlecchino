@@ -17,18 +17,20 @@
 //! the original — see `normsig`/`canon_ref` in `semdiff` and `await_ready` in `diffrun`;
 //! they have separate tests below.
 
-use arlecchino::{difftest as dt, diffrun as dr, midprun as mr, semdiff as sd};
+use arlecchino::{diffrun as dr, difftest as dt, midprun as mr, semdiff as sd};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 fn golden_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("golden")
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("golden")
 }
 
 fn golden() -> Value {
-    let text = std::fs::read_to_string(golden_dir().join("behaviour_parity.json"))
-        .expect("golden file");
+    let text =
+        std::fs::read_to_string(golden_dir().join("behaviour_parity.json")).expect("golden file");
     serde_json::from_str(&text).expect("golden json")
 }
 
@@ -43,7 +45,10 @@ fn seq_cases() -> Vec<(Vec<String>, Vec<String>)> {
     let mut long_b: Vec<String> = std::iter::repeat_n("s".to_string(), 6).collect();
     long_b.extend(std::iter::repeat_n("m".to_string(), 4));
     vec![
-        (hs(&["a", "a", "b", "b", "b", "a"]), hs(&["a", "a", "b", "b", "b", "a"])),
+        (
+            hs(&["a", "a", "b", "b", "b", "a"]),
+            hs(&["a", "a", "b", "b", "b", "a"]),
+        ),
         (
             hs(&["s", "s", "s", "m", "m", "a", "b", "a"]),
             hs(&["s", "s", "s", "s", "m", "a", "b", "a"]),
@@ -71,7 +76,10 @@ fn run(
         out_dir: "/none".into(),
         hashes: hs(hashes),
         nonblank,
-        rms: rms.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(),
+        rms: rms
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect(),
         exceptions: exc.iter().map(|s| s.to_string()).collect(),
         error: error.map(|s| s.to_string()),
     }
@@ -143,13 +151,22 @@ fn sequence_model_matches_python() {
         .collect();
     assert_eq!(g["collapse_states"], Value::Array(collapse));
 
-    let uniq: Vec<Value> = cases.iter().map(|(a, _)| json!(dt::unique_in_order(a))).collect();
+    let uniq: Vec<Value> = cases
+        .iter()
+        .map(|(a, _)| json!(dt::unique_in_order(a)))
+        .collect();
     assert_eq!(g["unique_in_order"], Value::Array(uniq));
 
-    let fs: Vec<Value> = cases.iter().map(|(a, _)| json!(dt::first_seen(a))).collect();
+    let fs: Vec<Value> = cases
+        .iter()
+        .map(|(a, _)| json!(dt::first_seen(a)))
+        .collect();
     assert_eq!(g["first_seen"], Value::Array(fs));
 
-    let tf: Vec<Value> = cases.iter().map(|(a, _)| json!(dt::transition_frames(a))).collect();
+    let tf: Vec<Value> = cases
+        .iter()
+        .map(|(a, _)| json!(dt::transition_frames(a)))
+        .collect();
     assert_eq!(g["transition_frames"], Value::Array(tf));
 
     let cs: Vec<Value> = cases
@@ -193,9 +210,30 @@ fn verdicts_match_python() {
     let cases: Vec<(&str, dt::RunSummary, Option<dt::RunSummary>, dt::RunSummary)> = vec![
         (
             "noise-ok",
-            run("orig_a", &["s", "s", "m", "g"], &[("rms/x.rms", "h1")], &[], None, true),
-            Some(run("orig_b", &["s", "s", "s", "m"], &[("rms/x.rms", "h1")], &[], None, true)),
-            run("rebuilt", &["s", "m", "m", "g"], &[("rms/x.rms", "h1")], &[], None, true),
+            run(
+                "orig_a",
+                &["s", "s", "m", "g"],
+                &[("rms/x.rms", "h1")],
+                &[],
+                None,
+                true,
+            ),
+            Some(run(
+                "orig_b",
+                &["s", "s", "s", "m"],
+                &[("rms/x.rms", "h1")],
+                &[],
+                None,
+                true,
+            )),
+            run(
+                "rebuilt",
+                &["s", "m", "m", "g"],
+                &[("rms/x.rms", "h1")],
+                &[],
+                None,
+                true,
+            ),
         ),
         (
             "states-differ",
@@ -249,19 +287,47 @@ fn verdicts_match_python() {
         (
             "rms-content-noise",
             run("orig_a", &["s"], &[("rms/x.rms", "h1")], &[], None, true),
-            Some(run("orig_b", &["s"], &[("rms/x.rms", "h2")], &[], None, true)),
+            Some(run(
+                "orig_b",
+                &["s"],
+                &[("rms/x.rms", "h2")],
+                &[],
+                None,
+                true,
+            )),
             run("rebuilt", &["s"], &[("rms/x.rms", "h9")], &[], None, true),
         ),
         (
             "rms-paths-differ",
             run("orig_a", &["s"], &[("rms/x.rms", "h1")], &[], None, true),
-            Some(run("orig_b", &["s"], &[("rms/x.rms", "h2")], &[], None, true)),
-            run("rebuilt", &["s"], &[("rms/OTHER.rms", "h1")], &[], None, true),
+            Some(run(
+                "orig_b",
+                &["s"],
+                &[("rms/x.rms", "h2")],
+                &[],
+                None,
+                true,
+            )),
+            run(
+                "rebuilt",
+                &["s"],
+                &[("rms/OTHER.rms", "h1")],
+                &[],
+                None,
+                true,
+            ),
         ),
         (
             "rms-content-strict",
             run("orig_a", &["s"], &[("rms/x.rms", "h1")], &[], None, true),
-            Some(run("orig_b", &["s"], &[("rms/x.rms", "h1")], &[], None, true)),
+            Some(run(
+                "orig_b",
+                &["s"],
+                &[("rms/x.rms", "h1")],
+                &[],
+                None,
+                true,
+            )),
             run("rebuilt", &["s"], &[("rms/x.rms", "h9")], &[], None, true),
         ),
         (
@@ -329,8 +395,22 @@ fn cross_engine_matches_python() {
     let cases: Vec<(&str, dt::RunSummary, dt::RunSummary)> = vec![
         (
             "agree",
-            run("freej2me", &["a1", "a1", "a2", "a3"], &[("Game/save", "h1")], &[], None, true),
-            run("midp-rt", &["b1", "b1", "b2", "b3"], &[("save.rs", "hX")], &[], None, true),
+            run(
+                "freej2me",
+                &["a1", "a1", "a2", "a3"],
+                &[("Game/save", "h1")],
+                &[],
+                None,
+                true,
+            ),
+            run(
+                "midp-rt",
+                &["b1", "b1", "b2", "b3"],
+                &[("save.rs", "hX")],
+                &[],
+                None,
+                true,
+            ),
         ),
         (
             "state-count",
@@ -349,17 +429,38 @@ fn cross_engine_matches_python() {
         ),
         (
             "one-sided-exc",
-            run("freej2me", &["a1"], &[], &["NullPointerException"], None, true),
+            run(
+                "freej2me",
+                &["a1"],
+                &[],
+                &["NullPointerException"],
+                None,
+                true,
+            ),
             run("midp-rt", &["b1"], &[], &[], None, true),
         ),
         (
             "mangled-names",
-            run("freej2me", &["a1"], &[("0a9e551506c3lzdgvt", "h")], &[], None, true),
+            run(
+                "freej2me",
+                &["a1"],
+                &[("0a9e551506c3lzdgvt", "h")],
+                &[],
+                None,
+                true,
+            ),
             run("midp-rt", &["b1"], &[("system.rs", "h")], &[], None, true),
         ),
         (
             "rms-activity",
-            run("freej2me", &["a1"], &[("0a9e551506c3lzdgvt", "h")], &[], None, true),
+            run(
+                "freej2me",
+                &["a1"],
+                &[("0a9e551506c3lzdgvt", "h")],
+                &[],
+                None,
+                true,
+            ),
             run("midp-rt", &["b1"], &[], &[], None, true),
         ),
     ];
@@ -404,7 +505,11 @@ fn cross_engine_matches_python() {
 
 // ────────────────────────── diffrun: protocol and RMS ───────────────────────
 fn ev(key: Value, action: &str) -> dr::InputEvent {
-    dr::InputEvent { t_ms: 0, key, action: action.into() }
+    dr::InputEvent {
+        t_ms: 0,
+        key,
+        action: action.into(),
+    }
 }
 
 #[test]
@@ -501,7 +606,10 @@ fn detok(v: &Value, tmp: &str) -> Value {
 #[test]
 fn midprun_argv_and_manifest_match_python() {
     let g = golden();
-    let folded: Vec<Value> = MANIFESTS.iter().map(|m| json!(mr::fold_manifest_lines(m))).collect();
+    let folded: Vec<Value> = MANIFESTS
+        .iter()
+        .map(|m| json!(mr::fold_manifest_lines(m)))
+        .collect();
     assert_eq!(g["fold_manifest"], Value::Array(folded));
     let cls: Vec<Value> = MANIFESTS
         .iter()
@@ -525,7 +633,11 @@ fn midprun_argv_and_manifest_match_python() {
         z.finish().unwrap();
     }
     let jad = tmp.join("synth.jad");
-    std::fs::write(&jad, "MIDlet-1: Game, /i.png, com.x.Main\nMIDlet-Jar-URL: synth.jar\n").unwrap();
+    std::fs::write(
+        &jad,
+        "MIDlet-1: Game, /i.png, com.x.Main\nMIDlet-Jar-URL: synth.jar\n",
+    )
+    .unwrap();
 
     let as_triple = |t: (Option<String>, Option<PathBuf>, Option<PathBuf>)| -> Value {
         json!([
@@ -534,11 +646,20 @@ fn midprun_argv_and_manifest_match_python() {
             t.2.map(|p| p.to_string_lossy().into_owned())
         ])
     };
-    assert_eq!(g["autostart_jar"], detok(&as_triple(mr::autostart_target(&jar)), &tok));
-    assert_eq!(g["autostart_jad"], detok(&as_triple(mr::autostart_target(&jad)), &tok));
+    assert_eq!(
+        g["autostart_jar"],
+        detok(&as_triple(mr::autostart_target(&jar)), &tok)
+    );
+    assert_eq!(
+        g["autostart_jad"],
+        detok(&as_triple(mr::autostart_target(&jad)), &tok)
+    );
     assert_eq!(
         g["autostart_missing"],
-        detok(&as_triple(mr::autostart_target(&tmp.join("nope.jar"))), &tok)
+        detok(
+            &as_triple(mr::autostart_target(&tmp.join("nope.jar"))),
+            &tok
+        )
     );
 
     let engines = tmp.join("engines");
@@ -573,7 +694,10 @@ fn midprun_argv_and_manifest_match_python() {
     let argv2 = mr::build_run_argv(
         &tmp.join("nope.jar"),
         &fake_rt,
-        &mr::WindowOpts { instrument: false, ..Default::default() },
+        &mr::WindowOpts {
+            instrument: false,
+            ..Default::default()
+        },
     );
     assert_eq!(g["build_run_argv_launcher"], detok(&json!(argv2), &tok));
 
@@ -646,9 +770,15 @@ fn semdiff_matches_python() {
             json!([r.0, r.1, r.2])
         }
     };
-    let got: Vec<Value> = canon.iter().map(|c| as_list(sd::canon_ref(c, &rev))).collect();
+    let got: Vec<Value> = canon
+        .iter()
+        .map(|c| as_list(sd::canon_ref(c, &rev)))
+        .collect();
     assert_eq!(g["canon_ref"], Value::Array(got));
-    let got2: Vec<Value> = canon.iter().map(|c| as_list(sd::canon_ref(c, &empty))).collect();
+    let got2: Vec<Value> = canon
+        .iter()
+        .map(|c| as_list(sd::canon_ref(c, &empty)))
+        .collect();
     assert_eq!(g["canon_ref_nomap"], Value::Array(got2));
 
     let sigs = [

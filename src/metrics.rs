@@ -277,9 +277,7 @@ fn compiled_signature(
         .stdout
         .lines()
         .map(|l| l.trim())
-        .filter(|s| {
-            !s.is_empty() && !s.starts_with("Compiled") && !s.ends_with('{') && *s != "}"
-        })
+        .filter(|s| !s.is_empty() && !s.starts_with("Compiled") && !s.ends_with('{') && *s != "}")
         .map(|s| s.to_string())
         .collect();
     sig.sort();
@@ -356,7 +354,11 @@ pub fn compute(
             .map(|t| token_multiset(&t))
             .unwrap_or_default();
         let sims: Vec<f64> = variants.iter().map(|v| ruzicka(&chosen, v)).collect();
-        let chosen_distortion = if sims.is_empty() { 0.0 } else { 1.0 - mean(&sims) };
+        let chosen_distortion = if sims.is_empty() {
+            0.0
+        } else {
+            1.0 - mean(&sims)
+        };
         if n_eng >= 2 {
             agree_vals.push(agreement);
         }
@@ -365,7 +367,11 @@ pub fn compute(
         }
         per_class_agree.insert(
             rel.clone(),
-            ClassAgreement { engines: n_eng, agreement, chosen_distortion },
+            ClassAgreement {
+                engines: n_eng,
+                agreement,
+                chosen_distortion,
+            },
         );
     }
     let agreement_metric = Agreement {
@@ -427,7 +433,13 @@ pub fn compute(
         if clean >= 2 {
             bc_vals.push(agreement);
         }
-        per_class_bc.insert(rel.clone(), ClassBytecode { clean_engines: clean, agreement });
+        per_class_bc.insert(
+            rel.clone(),
+            ClassBytecode {
+                clean_engines: clean,
+                agreement,
+            },
+        );
     }
     let _ = std::fs::remove_dir_all(&tmp);
     let bytecode = BytecodeConsensus {
@@ -447,11 +459,10 @@ pub fn compute(
         executed: false,
         emulator_available: emu.is_some(),
         emulator: emu.map(|p| p.to_string_lossy().into_owned()),
-        note:
-            "FreeJ2ME headless MIDlet execution with an input-diff harness is not wired into \
+        note: "FreeJ2ME headless MIDlet execution with an input-diff harness is not wired into \
              this crate; behavioral equivalence is scored statically (structural round-trip + \
              cross-engine bytecode consensus). Runtime input-diff execution is deferred."
-                .into(),
+            .into(),
     };
 
     let behavioral = Behavioral {

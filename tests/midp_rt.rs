@@ -46,18 +46,33 @@ fn find_midp_rt_follows_the_documented_priority_order() {
     std::env::remove_var(ENV);
 
     // 3. the engines root, when nothing more specific is given
-    assert_eq!(midprun::find_midp_rt(None, Some(&engines)), Some(in_root.clone()));
+    assert_eq!(
+        midprun::find_midp_rt(None, Some(&engines)),
+        Some(in_root.clone())
+    );
     // 1. an explicit path beats it
-    assert_eq!(midprun::find_midp_rt(Some(&explicit.to_string_lossy()), Some(&engines)), Some(explicit.clone()));
+    assert_eq!(
+        midprun::find_midp_rt(Some(&explicit.to_string_lossy()), Some(&engines)),
+        Some(explicit.clone())
+    );
     // …and an explicit path that does NOT exist is an explicit "no": naming a jar and
     // silently getting a different one would be worse than failing.
-    assert_eq!(midprun::find_midp_rt(Some(&missing.to_string_lossy()), Some(&engines)), None);
+    assert_eq!(
+        midprun::find_midp_rt(Some(&missing.to_string_lossy()), Some(&engines)),
+        None
+    );
 
     // 2. the environment beats the engines root…
     std::env::set_var(ENV, &explicit);
-    assert_eq!(midprun::find_midp_rt(None, Some(&engines)), Some(explicit.clone()));
+    assert_eq!(
+        midprun::find_midp_rt(None, Some(&engines)),
+        Some(explicit.clone())
+    );
     // …and the explicit argument still beats the environment
-    assert_eq!(midprun::find_midp_rt(Some(&in_root.to_string_lossy()), Some(&engines)), Some(in_root.clone()));
+    assert_eq!(
+        midprun::find_midp_rt(Some(&in_root.to_string_lossy()), Some(&engines)),
+        Some(in_root.clone())
+    );
     std::env::remove_var(ENV);
 
     // 4. with an EMPTY engines root the search falls through to the later candidates
@@ -67,7 +82,11 @@ fn find_midp_rt_follows_the_documented_priority_order() {
     let fallback = midprun::find_midp_rt(None, Some(&empty));
     assert_ne!(fallback, Some(empty.join("midp-rt.jar")));
     if let Some(p) = &fallback {
-        assert!(p.exists(), "a resolved candidate must exist: {}", p.display());
+        assert!(
+            p.exists(),
+            "a resolved candidate must exist: {}",
+            p.display()
+        );
     }
     let _ = std::fs::remove_dir_all(&w);
 }
@@ -112,7 +131,10 @@ fn cli_run_reports_a_missing_runtime_jar() {
         "--midp-rt",
         &w.join("no-rt.jar").to_string_lossy(),
     ]);
-    assert_eq!(rc, 1, "a missing runtime must fail with the build hint, not launch");
+    assert_eq!(
+        rc, 1,
+        "a missing runtime must fail with the build hint, not launch"
+    );
     let _ = std::fs::remove_dir_all(&w);
 }
 

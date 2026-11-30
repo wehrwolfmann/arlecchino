@@ -53,7 +53,9 @@ impl ProviderKind {
             "anthropic" | "claude" => Ok(ProviderKind::Anthropic),
             "openai" | "ollama" | "local" | "openai-compatible" => Ok(ProviderKind::OpenAi),
             "claude-code" | "claude_code" | "claudecode" => Ok(ProviderKind::ClaudeCode),
-            other => Err(format!("unknown AI provider `{other}` (expected anthropic, openai or claude-code)")),
+            other => Err(format!(
+                "unknown AI provider `{other}` (expected anthropic, openai or claude-code)"
+            )),
         }
     }
 }
@@ -139,14 +141,19 @@ impl ProviderConfig {
             })
         };
         let pick = |flag: &Option<String>, env: &str, key: &str| -> Option<String> {
-            flag.clone().or_else(|| env_nonempty(env)).or_else(|| from_toml(key))
+            flag.clone()
+                .or_else(|| env_nonempty(env))
+                .or_else(|| from_toml(key))
         };
 
         let kind = match pick(&o.provider, "ARLECCHINO_AI_PROVIDER", "provider") {
             Some(s) => ProviderKind::parse(&s)?,
             None => ProviderKind::Anthropic,
         };
-        let mut c = ProviderConfig { kind, ..Default::default() };
+        let mut c = ProviderConfig {
+            kind,
+            ..Default::default()
+        };
         if kind == ProviderKind::OpenAi {
             c.base_url = DEFAULT_OPENAI_BASE_URL.into();
             c.api_key_env = "OPENAI_API_KEY".into();
@@ -159,11 +166,20 @@ impl ProviderConfig {
             c.base_url = String::new();
             c.fallbacks = false;
             c.retries = 1;
-            if let Some(b) = env_nonempty("ARLECCHINO_CLAUDE_BIN").or_else(|| from_toml("claude_bin")) {
+            if let Some(b) =
+                env_nonempty("ARLECCHINO_CLAUDE_BIN").or_else(|| from_toml("claude_bin"))
+            {
                 c.claude_bin = b;
             }
-            if let Some(args) = table.as_ref().and_then(|t| t.get("claude_args")).and_then(|v| v.as_array()) {
-                c.claude_args = args.iter().filter_map(|a| a.as_str().map(String::from)).collect();
+            if let Some(args) = table
+                .as_ref()
+                .and_then(|t| t.get("claude_args"))
+                .and_then(|v| v.as_array())
+            {
+                c.claude_args = args
+                    .iter()
+                    .filter_map(|a| a.as_str().map(String::from))
+                    .collect();
             }
         }
         if let Some(m) = pick(&o.model, "ARLECCHINO_AI_MODEL", "model") {
@@ -178,7 +194,10 @@ impl ProviderConfig {
         if let Some(e) = pick(&o.effort, "ARLECCHINO_AI_EFFORT", "effort") {
             c.effort = Some(e);
         }
-        if let Some(n) = o.max_tokens.or_else(|| from_toml("max_tokens").and_then(|s| s.parse().ok())) {
+        if let Some(n) = o
+            .max_tokens
+            .or_else(|| from_toml("max_tokens").and_then(|s| s.parse().ok()))
+        {
             c.max_tokens = n;
         }
         if let Some(r) = from_toml("retries").and_then(|s| s.parse().ok()) {
@@ -230,9 +249,16 @@ impl ProviderConfig {
         match self.kind {
             ProviderKind::Anthropic => {
                 let key = key.ok_or_else(|| {
-                    format!("{} is not set — the Anthropic provider needs an API key", self.api_key_env)
+                    format!(
+                        "{} is not set — the Anthropic provider needs an API key",
+                        self.api_key_env
+                    )
                 })?;
-                Ok(LiveModel::Anthropic(AnthropicModel { cfg: self.clone(), key, usage: Mutex::new(Usage::default()) }))
+                Ok(LiveModel::Anthropic(AnthropicModel {
+                    cfg: self.clone(),
+                    key,
+                    usage: Mutex::new(Usage::default()),
+                }))
             }
             ProviderKind::OpenAi => {
                 if key.is_none() && self.is_remote() {
@@ -241,9 +267,15 @@ impl ProviderConfig {
                         self.api_key_env, self.base_url
                     ));
                 }
-                Ok(LiveModel::OpenAi(OpenAiCompatModel { cfg: self.clone(), key, usage: Mutex::new(Usage::default()) }))
+                Ok(LiveModel::OpenAi(OpenAiCompatModel {
+                    cfg: self.clone(),
+                    key,
+                    usage: Mutex::new(Usage::default()),
+                }))
             }
-            ProviderKind::ClaudeCode => Ok(LiveModel::ClaudeCode(ClaudeCodeModel::new(self.clone())?)),
+            ProviderKind::ClaudeCode => {
+                Ok(LiveModel::ClaudeCode(ClaudeCodeModel::new(self.clone())?))
+            }
         }
     }
 }
@@ -287,7 +319,11 @@ pub fn is_remote_url(url: &str) -> bool {
     let rest = url.split("://").nth(1).unwrap_or(url);
     let hostport = rest.split('/').next().unwrap_or("");
     let host = if hostport.starts_with('[') {
-        hostport.split(']').next().unwrap_or("").trim_start_matches('[')
+        hostport
+            .split(']')
+            .next()
+            .unwrap_or("")
+            .trim_start_matches('[')
     } else {
         hostport.split(':').next().unwrap_or("")
     };
@@ -357,8 +393,13 @@ where
                 if attempt >= retries {
                     return Err(format!("{m} (gave up after {} attempts)", attempt + 1));
                 }
-                let backoff = after.unwrap_or_else(|| Duration::from_secs(2u64.saturating_pow(attempt + 1).min(60)));
-                eprintln!("   ai: transient error ({m}); retrying in {:.0}s", backoff.as_secs_f64());
+                let backoff = after.unwrap_or_else(|| {
+                    Duration::from_secs(2u64.saturating_pow(attempt + 1).min(60))
+                });
+                eprintln!(
+                    "   ai: transient error ({m}); retrying in {:.0}s",
+                    backoff.as_secs_f64()
+                );
                 std::thread::sleep(backoff);
                 attempt += 1;
             }
@@ -415,7 +456,9 @@ pub fn anthropic_parse(v: &Value) -> Result<(String, Usage), String> {
             .pointer("/stop_details/category")
             .and_then(|c| c.as_str())
             .unwrap_or("unspecified");
-        return Err(format!("model declined the request (refusal, category {cat})"));
+        return Err(format!(
+            "model declined the request (refusal, category {cat})"
+        ));
     }
     let mut text = String::new();
     if let Some(blocks) = v.get("content").and_then(|c| c.as_array()) {
@@ -430,8 +473,14 @@ pub fn anthropic_parse(v: &Value) -> Result<(String, Usage), String> {
     }
     let usage = Usage {
         calls: 1,
-        input_tokens: v.pointer("/usage/input_tokens").and_then(|x| x.as_u64()).unwrap_or(0),
-        output_tokens: v.pointer("/usage/output_tokens").and_then(|x| x.as_u64()).unwrap_or(0),
+        input_tokens: v
+            .pointer("/usage/input_tokens")
+            .and_then(|x| x.as_u64())
+            .unwrap_or(0),
+        output_tokens: v
+            .pointer("/usage/output_tokens")
+            .and_then(|x| x.as_u64())
+            .unwrap_or(0),
     };
     Ok((text, usage))
 }
@@ -504,8 +553,14 @@ pub fn openai_parse(v: &Value) -> Result<(String, Usage), String> {
         .to_string();
     let usage = Usage {
         calls: 1,
-        input_tokens: v.pointer("/usage/prompt_tokens").and_then(|x| x.as_u64()).unwrap_or(0),
-        output_tokens: v.pointer("/usage/completion_tokens").and_then(|x| x.as_u64()).unwrap_or(0),
+        input_tokens: v
+            .pointer("/usage/prompt_tokens")
+            .and_then(|x| x.as_u64())
+            .unwrap_or(0),
+        output_tokens: v
+            .pointer("/usage/completion_tokens")
+            .and_then(|x| x.as_u64())
+            .unwrap_or(0),
     };
     Ok((text, usage))
 }
@@ -604,7 +659,8 @@ pub fn claude_code_prompt(req: &ChatRequest) -> String {
     if req.messages.len() == 1 && req.messages[0].role == Role::User {
         return req.messages[0].content.clone();
     }
-    let mut s = String::from("The conversation so far, oldest turn first; reply to the last user turn.\n");
+    let mut s =
+        String::from("The conversation so far, oldest turn first; reply to the last user turn.\n");
     for m in &req.messages {
         let tag = match m.role {
             Role::User => "USER",
@@ -618,13 +674,19 @@ pub fn claude_code_prompt(req: &ChatRequest) -> String {
 /// Interpret the CLI's `--output-format json` output (pure; unit-tested).  The CLI
 /// prints one result object; some versions print an array of events whose last
 /// `"type": "result"` element is the same object.
-fn claude_code_parse(stdout: &str, stderr: &str, exit: Option<i32>) -> Result<(String, Usage), CallError> {
+fn claude_code_parse(
+    stdout: &str,
+    stderr: &str,
+    exit: Option<i32>,
+) -> Result<(String, Usage), CallError> {
     let text = stdout.trim();
     let v: Value = match serde_json::from_str(text) {
         Ok(v) => v,
         Err(_) => {
             let detail = if text.is_empty() { stderr.trim() } else { text };
-            let exit = exit.map(|c| c.to_string()).unwrap_or_else(|| "signal".into());
+            let exit = exit
+                .map(|c| c.to_string())
+                .unwrap_or_else(|| "signal".into());
             return Err(CallError::Fatal(format!(
                 "claude CLI printed no JSON result (exit {exit}): {}",
                 truncate(detail, 400)
@@ -639,16 +701,24 @@ fn claude_code_parse(stdout: &str, stderr: &str, exit: Option<i32>) -> Result<(S
             .cloned()
             .ok_or_else(|| CallError::Fatal("claude CLI output has no result event".into()))?,
         Value::Object(_) => v.clone(),
-        _ => return Err(CallError::Fatal(format!("unexpected claude CLI output: {}", truncate(text, 200)))),
+        _ => {
+            return Err(CallError::Fatal(format!(
+                "unexpected claude CLI output: {}",
+                truncate(text, 200)
+            )))
+        }
     };
     let result = obj.get("result").and_then(|r| r.as_str()).unwrap_or("");
     let subtype = obj.get("subtype").and_then(|r| r.as_str()).unwrap_or("");
-    let is_error = obj.get("is_error").and_then(|b| b.as_bool()).unwrap_or(false);
+    let is_error = obj
+        .get("is_error")
+        .and_then(|b| b.as_bool())
+        .unwrap_or(false);
     if is_error || (!subtype.is_empty() && subtype != "success") || obj.get("result").is_none() {
         let mut msg = if result.is_empty() {
-            obj.get("errors")
-                .map(|e| e.to_string())
-                .unwrap_or_else(|| format!("subtype {}", if subtype.is_empty() { "?" } else { subtype }))
+            obj.get("errors").map(|e| e.to_string()).unwrap_or_else(|| {
+                format!("subtype {}", if subtype.is_empty() { "?" } else { subtype })
+            })
         } else {
             result.to_string()
         };
@@ -656,29 +726,55 @@ fn claude_code_parse(stdout: &str, stderr: &str, exit: Option<i32>) -> Result<(S
         let status = obj.get("api_error_status").and_then(|s| s.as_u64());
         let low = msg.to_ascii_lowercase();
         if status == Some(429)
-            || ["usage limit", "rate limit", "limit reached", "hit your limit", "limit will reset"].iter().any(|k| low.contains(k))
+            || [
+                "usage limit",
+                "rate limit",
+                "limit reached",
+                "hit your limit",
+                "limit will reset",
+            ]
+            .iter()
+            .any(|k| low.contains(k))
         {
             return Err(CallError::Fatal(format!(
                 "Claude Code usage limit reached — try again after it resets ({msg})"
             )));
         }
-        if low.contains("login") || low.contains("log in") || low.contains("authenticat") || low.contains("api key") {
+        if low.contains("login")
+            || low.contains("log in")
+            || low.contains("authenticat")
+            || low.contains("api key")
+        {
             return Err(CallError::Fatal(format!(
                 "Claude Code is not logged in — run `claude` once and sign in ({msg})"
             )));
         }
-        if matches!(status, Some(500..=599)) || low.contains("overloaded") || low.contains("api error: 5") {
+        if matches!(status, Some(500..=599))
+            || low.contains("overloaded")
+            || low.contains("api error: 5")
+        {
             return Err(CallError::Transient(format!("Claude Code: {msg}"), None));
         }
-        return Err(CallError::Fatal(format!("Claude Code reported an error: {msg}")));
+        return Err(CallError::Fatal(format!(
+            "Claude Code reported an error: {msg}"
+        )));
     }
     if exit.is_some_and(|c| c != 0) {
-        return Err(CallError::Fatal(format!("claude CLI exited with {} despite a result", exit.unwrap())));
+        return Err(CallError::Fatal(format!(
+            "claude CLI exited with {} despite a result",
+            exit.unwrap()
+        )));
     }
-    let n = |k: &str| obj.pointer(&format!("/usage/{k}")).and_then(|x| x.as_u64()).unwrap_or(0);
+    let n = |k: &str| {
+        obj.pointer(&format!("/usage/{k}"))
+            .and_then(|x| x.as_u64())
+            .unwrap_or(0)
+    };
     let usage = Usage {
         calls: 1,
-        input_tokens: n("input_tokens") + n("cache_creation_input_tokens") + n("cache_read_input_tokens"),
+        input_tokens: n("input_tokens")
+            + n("cache_creation_input_tokens")
+            + n("cache_read_input_tokens"),
         output_tokens: n("output_tokens"),
     };
     Ok((result.to_string(), usage))
@@ -706,7 +802,12 @@ impl ClaudeCodeModel {
                 cfg.claude_bin
             )
         })?;
-        Ok(ClaudeCodeModel { cfg, bin, usage: Mutex::new(Usage::default()), one_at_a_time: Mutex::new(()) })
+        Ok(ClaudeCodeModel {
+            cfg,
+            bin,
+            usage: Mutex::new(Usage::default()),
+            one_at_a_time: Mutex::new(()),
+        })
     }
 
     pub fn usage(&self) -> Usage {
@@ -733,7 +834,10 @@ impl ClaudeCodeModel {
             Ok(c) => c,
             Err(e) => {
                 let _ = std::fs::remove_dir_all(&scratch);
-                return Err(CallError::Fatal(format!("cannot start {}: {e}", self.bin.display())));
+                return Err(CallError::Fatal(format!(
+                    "cannot start {}: {e}",
+                    self.bin.display()
+                )));
             }
         };
         let mut stdin = child.stdin.take().unwrap();
@@ -783,7 +887,11 @@ impl ClaudeCodeModel {
                 )))
             }
         };
-        let (text, u) = claude_code_parse(&String::from_utf8_lossy(&out), &String::from_utf8_lossy(&err), exit)?;
+        let (text, u) = claude_code_parse(
+            &String::from_utf8_lossy(&out),
+            &String::from_utf8_lossy(&err),
+            exit,
+        )?;
         let mut acc = self.usage.lock().unwrap();
         acc.calls += 1;
         acc.input_tokens += u.input_tokens;
@@ -832,11 +940,23 @@ pub const CACHE_MISS_OFFLINE: &str = "cache miss (offline)";
 
 impl<'a> CachedModel<'a> {
     pub fn new(inner: &'a dyn ChatModel, dir: &Path) -> Self {
-        CachedModel { id: inner.id(), inner: Some(inner), dir: dir.to_path_buf(), hits: Mutex::new(0), misses: Mutex::new(0) }
+        CachedModel {
+            id: inner.id(),
+            inner: Some(inner),
+            dir: dir.to_path_buf(),
+            hits: Mutex::new(0),
+            misses: Mutex::new(0),
+        }
     }
     /// Cache-only: answers from disk, never calls a model.
     pub fn offline(model_id: &str, dir: &Path) -> Self {
-        CachedModel { id: model_id.to_string(), inner: None, dir: dir.to_path_buf(), hits: Mutex::new(0), misses: Mutex::new(0) }
+        CachedModel {
+            id: model_id.to_string(),
+            inner: None,
+            dir: dir.to_path_buf(),
+            hits: Mutex::new(0),
+            misses: Mutex::new(0),
+        }
     }
     pub fn path_for(&self, req: &ChatRequest) -> PathBuf {
         self.dir.join(format!("{}.json", cache_key(&self.id, req)))
@@ -844,7 +964,9 @@ impl<'a> CachedModel<'a> {
     pub fn lookup(&self, req: &ChatRequest) -> Option<String> {
         let text = std::fs::read_to_string(self.path_for(req)).ok()?;
         let v: Value = serde_json::from_str(&text).ok()?;
-        v.get("reply").and_then(|r| r.as_str()).map(|s| s.to_string())
+        v.get("reply")
+            .and_then(|r| r.as_str())
+            .map(|s| s.to_string())
     }
     pub fn stats(&self) -> (u64, u64) {
         (*self.hits.lock().unwrap(), *self.misses.lock().unwrap())
@@ -865,7 +987,10 @@ impl ChatModel for CachedModel<'_> {
         let reply = inner.chat(req)?;
         let _ = std::fs::create_dir_all(&self.dir);
         let rec = json!({"model": self.id, "reply": reply});
-        let _ = std::fs::write(self.path_for(req), serde_json::to_string_pretty(&rec).unwrap_or_default());
+        let _ = std::fs::write(
+            self.path_for(req),
+            serde_json::to_string_pretty(&rec).unwrap_or_default(),
+        );
         Ok(reply)
     }
 }
@@ -904,7 +1029,8 @@ pub fn extract_json(reply: &str) -> Result<Value, String> {
                 depth -= 1;
                 if depth == 0 {
                     let cand: String = bytes[start.unwrap()..=i].iter().collect();
-                    return serde_json::from_str(&cand).map_err(|e| format!("invalid JSON in reply: {e}"));
+                    return serde_json::from_str(&cand)
+                        .map_err(|e| format!("invalid JSON in reply: {e}"));
                 }
             }
             _ => {}
@@ -919,7 +1045,11 @@ mod tests {
     use crate::ai_model::{ChatMessage, ScriptedModel};
 
     fn req(text: &str) -> ChatRequest {
-        ChatRequest { system: "sys".into(), messages: vec![ChatMessage::user(text)], max_tokens: 100 }
+        ChatRequest {
+            system: "sys".into(),
+            messages: vec![ChatMessage::user(text)],
+            max_tokens: 100,
+        }
     }
 
     #[test]
@@ -933,7 +1063,9 @@ mod tests {
         assert!(b.get("temperature").is_none());
         let mut local = cfg.clone();
         local.base_url = "http://127.0.0.1:9".into();
-        assert!(anthropic_body(&local, &req("hi")).get("fallbacks").is_none());
+        assert!(anthropic_body(&local, &req("hi"))
+            .get("fallbacks")
+            .is_none());
     }
 
     #[test]
@@ -943,7 +1075,8 @@ mod tests {
         let (t, u) = anthropic_parse(&ok).unwrap();
         assert_eq!(t, "{\"a\":1}");
         assert_eq!(u.input_tokens, 10);
-        let refused = json!({"stop_reason":"refusal","stop_details":{"category":"cyber"},"content":[]});
+        let refused =
+            json!({"stop_reason":"refusal","stop_details":{"category":"cyber"},"content":[]});
         assert!(anthropic_parse(&refused).unwrap_err().contains("cyber"));
         let cut = json!({"stop_reason":"max_tokens","content":[{"type":"text","text":"{"}]});
         assert!(anthropic_parse(&cut).is_err());
@@ -969,7 +1102,10 @@ mod tests {
         let r = with_retries(3, || {
             n += 1;
             if n < 2 {
-                Err(CallError::Transient("busy".into(), Some(Duration::from_millis(1))))
+                Err(CallError::Transient(
+                    "busy".into(),
+                    Some(Duration::from_millis(1)),
+                ))
             } else {
                 Ok("done".into())
             }
@@ -1000,25 +1136,41 @@ mod tests {
 
     #[test]
     fn json_extraction() {
-        assert_eq!(extract_json("```json\n{\"a\": \"}\"}\n```").unwrap()["a"], "}");
+        assert_eq!(
+            extract_json("```json\n{\"a\": \"}\"}\n```").unwrap()["a"],
+            "}"
+        );
         assert_eq!(extract_json("Sure: {\"b\":2} done").unwrap()["b"], 2);
         assert!(extract_json("nothing").is_err());
     }
 
     #[test]
     fn claude_code_args_disable_tools_and_carry_options() {
-        let mut cfg = ProviderConfig { kind: ProviderKind::ClaudeCode, model: String::new(), ..Default::default() };
+        let mut cfg = ProviderConfig {
+            kind: ProviderKind::ClaudeCode,
+            model: String::new(),
+            ..Default::default()
+        };
         let a = claude_code_args(&cfg, &req("hi"));
         let i = a.iter().position(|x| x == "--tools").unwrap();
         assert_eq!(a[i + 1], "");
         assert!(a.contains(&"-p".to_string()) && a.contains(&"json".to_string()));
         assert!(!a.contains(&"--model".to_string()));
-        assert!(!a.iter().any(|x| x == "hi"), "prompt goes to stdin, not argv");
-        assert_eq!(a[a.iter().position(|x| x == "--system-prompt").unwrap() + 1], "sys");
+        assert!(
+            !a.iter().any(|x| x == "hi"),
+            "prompt goes to stdin, not argv"
+        );
+        assert_eq!(
+            a[a.iter().position(|x| x == "--system-prompt").unwrap() + 1],
+            "sys"
+        );
         cfg.model = "opus".into();
         cfg.claude_args = vec!["--verbose".into()];
         let a = claude_code_args(&cfg, &req("hi"));
-        assert_eq!(a[a.iter().position(|x| x == "--model").unwrap() + 1], "opus");
+        assert_eq!(
+            a[a.iter().position(|x| x == "--model").unwrap() + 1],
+            "opus"
+        );
         assert_eq!(a.last().unwrap(), "--verbose");
         assert_eq!(cfg.id(), "claude-code:opus");
         assert!(cfg.is_remote());
@@ -1031,7 +1183,9 @@ mod tests {
         r.messages.push(ChatMessage::assistant("draft"));
         r.messages.push(ChatMessage::user("again"));
         let p = claude_code_prompt(&r);
-        assert!(p.find("=== USER ===\nfirst").unwrap() < p.find("=== ASSISTANT ===\ndraft").unwrap());
+        assert!(
+            p.find("=== USER ===\nfirst").unwrap() < p.find("=== ASSISTANT ===\ndraft").unwrap()
+        );
         assert!(p.trim_end().ends_with("again"));
     }
 
@@ -1047,27 +1201,50 @@ mod tests {
             Err(CallError::Fatal(m)) => assert!(m.contains("usage limit"), "{m}"),
             other => panic!("{other:?}"),
         }
-        let login = r#"{"type":"result","is_error":true,"result":"Invalid API key · Please run /login"}"#;
-        assert!(matches!(claude_code_parse(login, "", Some(1)), Err(CallError::Fatal(m)) if m.contains("not logged in")));
+        let login =
+            r#"{"type":"result","is_error":true,"result":"Invalid API key · Please run /login"}"#;
+        assert!(
+            matches!(claude_code_parse(login, "", Some(1)), Err(CallError::Fatal(m)) if m.contains("not logged in"))
+        );
         let busy = r#"{"type":"result","is_error":true,"result":"API Error: 529 overloaded"}"#;
-        assert!(matches!(claude_code_parse(busy, "", Some(1)), Err(CallError::Transient(..))));
+        assert!(matches!(
+            claude_code_parse(busy, "", Some(1)),
+            Err(CallError::Transient(..))
+        ));
         let turns = r#"{"type":"result","subtype":"error_max_turns","is_error":false}"#;
-        assert!(matches!(claude_code_parse(turns, "", Some(0)), Err(CallError::Fatal(m)) if m.contains("error_max_turns")));
-        assert!(matches!(claude_code_parse("garbage", "boom", Some(2)), Err(CallError::Fatal(m)) if m.contains("no JSON")));
-        assert!(matches!(claude_code_parse("", "boom", None), Err(CallError::Fatal(m)) if m.contains("boom")));
+        assert!(
+            matches!(claude_code_parse(turns, "", Some(0)), Err(CallError::Fatal(m)) if m.contains("error_max_turns"))
+        );
+        assert!(
+            matches!(claude_code_parse("garbage", "boom", Some(2)), Err(CallError::Fatal(m)) if m.contains("no JSON"))
+        );
+        assert!(
+            matches!(claude_code_parse("", "boom", None), Err(CallError::Fatal(m)) if m.contains("boom"))
+        );
     }
 
     #[test]
     fn resolve_flags_beat_toml() {
         let dir = crate::util::make_temp_dir("arl-ai-cfg").unwrap();
         let p = dir.join("c.toml");
-        std::fs::write(&p, "[ai]\nprovider = \"openai\"\nmodel = \"m-toml\"\nmax_tokens = 900\n").unwrap();
-        let o = ProviderOverrides { config: Some(p.clone()), ..Default::default() };
+        std::fs::write(
+            &p,
+            "[ai]\nprovider = \"openai\"\nmodel = \"m-toml\"\nmax_tokens = 900\n",
+        )
+        .unwrap();
+        let o = ProviderOverrides {
+            config: Some(p.clone()),
+            ..Default::default()
+        };
         let c = ProviderConfig::resolve(&o).unwrap();
         assert_eq!(c.kind, ProviderKind::OpenAi);
         assert_eq!(c.max_tokens, 900);
         assert_eq!(c.base_url, DEFAULT_OPENAI_BASE_URL);
-        let o2 = ProviderOverrides { config: Some(p), model: Some("m-flag".into()), ..Default::default() };
+        let o2 = ProviderOverrides {
+            config: Some(p),
+            model: Some("m-flag".into()),
+            ..Default::default()
+        };
         if std::env::var("ARLECCHINO_AI_MODEL").is_err() {
             assert_eq!(ProviderConfig::resolve(&o2).unwrap().model, "m-flag");
         }

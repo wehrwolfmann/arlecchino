@@ -15,12 +15,18 @@ use std::sync::LazyLock;
 static HINTS: LazyLock<Vec<(Regex, &'static str)>> = LazyLock::new(|| {
     vec![
         (Regex::new(r"\bextends\s+MIDlet\b").unwrap(), "MIDlet"),
-        (Regex::new(r"\bextends\s+(GameCanvas|Canvas)\b").unwrap(), "Canvas"),
+        (
+            Regex::new(r"\bextends\s+(GameCanvas|Canvas)\b").unwrap(),
+            "Canvas",
+        ),
         (
             Regex::new(r"\bextends\s+(Form|List|TextBox|Alert|Screen)\b").unwrap(),
             "Screen",
         ),
-        (Regex::new(r"\bimplements\s+[^\{]*\bRunnable\b").unwrap(), "Worker"),
+        (
+            Regex::new(r"\bimplements\s+[^\{]*\bRunnable\b").unwrap(),
+            "Worker",
+        ),
         (
             Regex::new(r"\bimplements\s+[^\{]*\bCommandListener\b").unwrap(),
             "UI",

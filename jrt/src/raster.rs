@@ -41,7 +41,12 @@ pub struct Pixels {
 impl Pixels {
     pub fn new(width: i32, height: i32, fill: u32) -> Self {
         let n = (width.max(0) as usize) * (height.max(0) as usize);
-        Pixels { width, height, argb: vec![fill; n], mutable: false }
+        Pixels {
+            width,
+            height,
+            argb: vec![fill; n],
+            mutable: false,
+        }
     }
     /// The buffer as RGB24 bytes (alpha dropped, like a `TYPE_INT_RGB` copy).
     pub fn rgb(&self) -> Vec<u8> {
@@ -203,11 +208,24 @@ fn line(px: &mut Pixels, st: &State, x1: i32, y1: i32, x2: i32, y2: i32) {
 
 fn triangle(px: &mut Pixels, st: &State, p: [(i32, i32); 3]) {
     let (tx, ty) = st.translate;
-    let p: Vec<(f64, f64)> = p.iter().map(|&(x, y)| ((x + tx) as f64, (y + ty) as f64)).collect();
+    let p: Vec<(f64, f64)> = p
+        .iter()
+        .map(|&(x, y)| ((x + tx) as f64, (y + ty) as f64))
+        .collect();
     let (x0, y0, x1, y1) = clip_box(px, st);
     let c = opaque(st);
-    let min_y = p.iter().map(|q| q.1).fold(f64::MAX, f64::min).floor().max(y0 as f64) as i32;
-    let max_y = p.iter().map(|q| q.1).fold(f64::MIN, f64::max).ceil().min(y1 as f64) as i32;
+    let min_y = p
+        .iter()
+        .map(|q| q.1)
+        .fold(f64::MAX, f64::min)
+        .floor()
+        .max(y0 as f64) as i32;
+    let max_y = p
+        .iter()
+        .map(|q| q.1)
+        .fold(f64::MIN, f64::max)
+        .ceil()
+        .min(y1 as f64) as i32;
     for yy in min_y..max_y {
         let cy = yy as f64 + 0.5;
         let mut xs = vec![];
@@ -247,7 +265,18 @@ fn source_of(transform: i32, w: i32, h: i32, u: i32, v: i32) -> (i32, i32) {
 
 /// Copies a `w`×`h` region of `src` to device position `(dx, dy)`.
 #[allow(clippy::too_many_arguments)]
-fn blit(dst: &mut Pixels, st: &State, src: &Pixels, sx: i32, sy: i32, w: i32, h: i32, transform: i32, dx: i32, dy: i32) {
+fn blit(
+    dst: &mut Pixels,
+    st: &State,
+    src: &Pixels,
+    sx: i32,
+    sy: i32,
+    w: i32,
+    h: i32,
+    transform: i32,
+    dx: i32,
+    dy: i32,
+) {
     let swap = matches!(transform, 4..=7);
     let (dw, dh) = if swap { (h, w) } else { (w, h) };
     let (x0, y0, x1, y1) = clip_box(dst, st);
@@ -265,7 +294,11 @@ fn blit(dst: &mut Pixels, st: &State, src: &Pixels, sx: i32, sy: i32, w: i32, h:
                 s |= 0xff00_0000;
             }
             let i = ((oy + v) * dst.width + ox + u) as usize;
-            dst.argb[i] = if dst.mutable { blend_pre(dst.argb[i], s) } else { blend(dst.argb[i], s) };
+            dst.argb[i] = if dst.mutable {
+                blend_pre(dst.argb[i], s)
+            } else {
+                blend(dst.argb[i], s)
+            };
         }
     }
 }
@@ -291,7 +324,10 @@ impl Raster {
         if let Some(d) = &frames_dir {
             let _ = std::fs::create_dir_all(d);
         }
-        Raster { frames_dir, ..Default::default() }
+        Raster {
+            frames_dir,
+            ..Default::default()
+        }
     }
 
     fn target(&mut self, to: Target) -> Option<&mut Pixels> {
@@ -306,7 +342,9 @@ impl Raster {
     }
 
     fn publish(&self) {
-        LAST.with(|l| *l.borrow_mut() = Some((self.screen.clone(), self.unsupported.clone(), self.frames)));
+        LAST.with(|l| {
+            *l.borrow_mut() = Some((self.screen.clone(), self.unsupported.clone(), self.frames))
+        });
     }
 }
 
@@ -322,7 +360,12 @@ pub fn last_screen() -> Option<Pixels> {
 
 /// Drawing calls the renderer skipped (name → count) and how many frames it drew.
 pub fn unsupported() -> (BTreeMap<&'static str, usize>, i32) {
-    LAST.with(|l| l.borrow().as_ref().map(|x| (x.1.clone(), x.2)).unwrap_or_default())
+    LAST.with(|l| {
+        l.borrow()
+            .as_ref()
+            .map(|x| (x.1.clone(), x.2))
+            .unwrap_or_default()
+    })
 }
 
 /// Writes RGB24 bytes as a PNG.
@@ -346,7 +389,12 @@ impl Backend for Raster {
         self.frames = frame + 1;
         if let Some(d) = &self.frames_dir {
             let p = d.join(format!("frame_{frame:04}.png"));
-            if let Err(e) = write_png(&p, self.screen.width, self.screen.height, &self.screen.rgb()) {
+            if let Err(e) = write_png(
+                &p,
+                self.screen.width,
+                self.screen.height,
+                &self.screen.rgb(),
+            ) {
                 eprintln!("raster: {}: {e}", p.display());
             }
         }
@@ -355,7 +403,10 @@ impl Backend for Raster {
     fn create_image(&mut self, id: i32, width: i32, height: i32, png: Option<&[u8]>) {
         let px = match png {
             Some(b) => decode_png(b).unwrap_or_else(|| Pixels::new(width, height, 0)),
-            None => Pixels { mutable: true, ..Pixels::new(width, height, 0) },
+            None => Pixels {
+                mutable: true,
+                ..Pixels::new(width, height, 0)
+            },
         };
         self.images.insert(id, px);
     }
@@ -378,15 +429,45 @@ impl Backend for Raster {
             line(px, st, x1, y1, x2, y2)
         }
     }
-    fn fill_triangle(&mut self, to: Target, st: &State, x1: i32, y1: i32, x2: i32, y2: i32, x3: i32, y3: i32) {
+    fn fill_triangle(
+        &mut self,
+        to: Target,
+        st: &State,
+        x1: i32,
+        y1: i32,
+        x2: i32,
+        y2: i32,
+        x3: i32,
+        y3: i32,
+    ) {
         if let Some(px) = self.target(to) {
             triangle(px, st, [(x1, y1), (x2, y2), (x3, y3)])
         }
     }
-    fn fill_round_rect(&mut self, _: Target, _: &State, _: i32, _: i32, _: i32, _: i32, _: i32, _: i32) {
+    fn fill_round_rect(
+        &mut self,
+        _: Target,
+        _: &State,
+        _: i32,
+        _: i32,
+        _: i32,
+        _: i32,
+        _: i32,
+        _: i32,
+    ) {
         self.skip("fillRoundRect")
     }
-    fn draw_round_rect(&mut self, _: Target, _: &State, _: i32, _: i32, _: i32, _: i32, _: i32, _: i32) {
+    fn draw_round_rect(
+        &mut self,
+        _: Target,
+        _: &State,
+        _: i32,
+        _: i32,
+        _: i32,
+        _: i32,
+        _: i32,
+        _: i32,
+    ) {
         self.skip("drawRoundRect")
     }
     fn fill_arc(&mut self, _: Target, _: &State, _: i32, _: i32, _: i32, _: i32, _: i32, _: i32) {
@@ -399,7 +480,9 @@ impl Backend for Raster {
         self.skip("drawString")
     }
     fn draw_image(&mut self, to: Target, st: &State, image: i32, x: i32, y: i32, anchor: i32) {
-        let Some(src) = self.images.get(&image).cloned() else { return };
+        let Some(src) = self.images.get(&image).cloned() else {
+            return;
+        };
         let anchor = if anchor == 0 { 0x10 | 0x04 } else { anchor };
         // midp-rt's drawImage anchor arithmetic (RIGHT/HCENTER, BOTTOM/VCENTER)
         let mut nx = x;
@@ -418,9 +501,28 @@ impl Backend for Raster {
             blit(dst, st, &src, 0, 0, src.width, src.height, 0, nx, ny)
         }
     }
-    fn draw_region(&mut self, to: Target, st: &State, image: i32, sx: i32, sy: i32, w: i32, h: i32, transform: i32, x: i32, y: i32, anchor: i32) {
-        let Some(src) = self.images.get(&image).cloned() else { return };
-        let (dw, dh) = if matches!(transform, 4..=7) { (h, w) } else { (w, h) };
+    fn draw_region(
+        &mut self,
+        to: Target,
+        st: &State,
+        image: i32,
+        sx: i32,
+        sy: i32,
+        w: i32,
+        h: i32,
+        transform: i32,
+        x: i32,
+        y: i32,
+        anchor: i32,
+    ) {
+        let Some(src) = self.images.get(&image).cloned() else {
+            return;
+        };
+        let (dw, dh) = if matches!(transform, 4..=7) {
+            (h, w)
+        } else {
+            (w, h)
+        };
         let anchor = if anchor == 0 { 0x10 | 0x04 } else { anchor };
         // midp-rt's drawRegion anchor arithmetic: note the `- 1`
         let mut nx = x;
@@ -446,7 +548,12 @@ mod tests {
     use super::*;
 
     fn st(clip: (i32, i32, i32, i32), translate: (i32, i32), color: i32) -> State {
-        State { color, clip, translate, font: (0, 0, 0) }
+        State {
+            color,
+            clip,
+            translate,
+            font: (0, 0, 0),
+        }
     }
 
     #[test]
@@ -469,24 +576,80 @@ mod tests {
     #[test]
     fn region_transforms_put_the_corner_where_midp_says() {
         // 2x1 source: left pixel red, right pixel green
-        let src = Pixels { width: 2, height: 1, argb: vec![0xffff_0000, 0xff00_ff00], mutable: false };
-        let cases = [(0, vec![0xffff_0000, 0xff00_ff00]), (2, vec![0xff00_ff00, 0xffff_0000]), (5, vec![0xffff_0000, 0xff00_ff00]), (6, vec![0xff00_ff00, 0xffff_0000])];
+        let src = Pixels {
+            width: 2,
+            height: 1,
+            argb: vec![0xffff_0000, 0xff00_ff00],
+            mutable: false,
+        };
+        let cases = [
+            (0, vec![0xffff_0000, 0xff00_ff00]),
+            (2, vec![0xff00_ff00, 0xffff_0000]),
+            (5, vec![0xffff_0000, 0xff00_ff00]),
+            (6, vec![0xff00_ff00, 0xffff_0000]),
+        ];
         for (t, want) in cases {
             let mut d = Pixels::new(2, 2, 0xff00_0000);
-            blit(&mut d, &st((0, 0, 2, 2), (0, 0), 0), &src, 0, 0, 2, 1, t, 0, 0);
-            let got: Vec<u32> = d.argb.iter().copied().filter(|&p| p != 0xff00_0000).collect();
+            blit(
+                &mut d,
+                &st((0, 0, 2, 2), (0, 0), 0),
+                &src,
+                0,
+                0,
+                2,
+                1,
+                t,
+                0,
+                0,
+            );
+            let got: Vec<u32> = d
+                .argb
+                .iter()
+                .copied()
+                .filter(|&p| p != 0xff00_0000)
+                .collect();
             assert_eq!(got, want, "transform {t}");
         }
     }
 
     #[test]
     fn mutable_images_premultiply_and_draw_opaque() {
-        let mut m = Pixels { mutable: true, ..Pixels::new(1, 1, 0) };
-        let half = Pixels { width: 1, height: 1, argb: vec![0x8014_00c8], mutable: false };
-        blit(&mut m, &st((0, 0, 1, 1), (0, 0), 0), &half, 0, 0, 1, 1, 0, 0, 0);
+        let mut m = Pixels {
+            mutable: true,
+            ..Pixels::new(1, 1, 0)
+        };
+        let half = Pixels {
+            width: 1,
+            height: 1,
+            argb: vec![0x8014_00c8],
+            mutable: false,
+        };
+        blit(
+            &mut m,
+            &st((0, 0, 1, 1), (0, 0), 0),
+            &half,
+            0,
+            0,
+            1,
+            1,
+            0,
+            0,
+            0,
+        );
         assert_eq!(m.argb[0], 0x800a_0064);
         let mut screen = Pixels::new(1, 1, 0xff20_3040);
-        blit(&mut screen, &st((0, 0, 1, 1), (0, 0), 0), &m, 0, 0, 1, 1, 0, 0, 0);
+        blit(
+            &mut screen,
+            &st((0, 0, 1, 1), (0, 0), 0),
+            &m,
+            0,
+            0,
+            1,
+            1,
+            0,
+            0,
+            0,
+        );
         assert_eq!(screen.argb[0], 0xff0a_0064);
     }
 

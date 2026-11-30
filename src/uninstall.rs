@@ -140,10 +140,12 @@ mod tests {
         let p = plan(&layout, false);
         assert!(p.files.contains(&home.join(".local/bin/arlecchino")));
         assert!(p.files.contains(&home.join(".local/bin/arlecchino-gui")));
-        assert!(p.files.contains(&home.join(".local/share/applications/arlecchino-gui.desktop")));
-        assert!(p.files.contains(
-            &home.join(".local/share/icons/hicolor/scalable/apps/arlecchino.svg")
-        ));
+        assert!(p
+            .files
+            .contains(&home.join(".local/share/applications/arlecchino-gui.desktop")));
+        assert!(p
+            .files
+            .contains(&home.join(".local/share/icons/hicolor/scalable/apps/arlecchino.svg")));
         assert!(p.dirs.is_empty());
     }
 
@@ -154,7 +156,11 @@ mod tests {
         let home = Path::new("/home/u");
         let p = plan(&Layout::from_home(home), false);
         for icon in launcher::icon_paths(home) {
-            assert!(p.files.contains(&icon), "not planned for removal: {}", icon.display());
+            assert!(
+                p.files.contains(&icon),
+                "not planned for removal: {}",
+                icon.display()
+            );
         }
     }
 
@@ -162,8 +168,12 @@ mod tests {
     fn plan_purge_adds_cache_dirs() {
         let layout = Layout::from_home(Path::new("/home/u"));
         let p = plan(&layout, true);
-        assert!(p.dirs.contains(&Path::new("/home/u/.arlecchino").to_path_buf()));
-        assert!(p.dirs.contains(&Path::new("/home/u/.config/arlecchino").to_path_buf()));
+        assert!(p
+            .dirs
+            .contains(&Path::new("/home/u/.arlecchino").to_path_buf()));
+        assert!(p
+            .dirs
+            .contains(&Path::new("/home/u/.config/arlecchino").to_path_buf()));
     }
 
     #[test]
@@ -182,11 +192,15 @@ mod tests {
     }
     impl Executor for MockExec {
         fn remove_file(&self, path: &Path) -> Result<(), String> {
-            self.calls.borrow_mut().push(format!("rm {}", path.display()));
+            self.calls
+                .borrow_mut()
+                .push(format!("rm {}", path.display()));
             Ok(())
         }
         fn remove_dir_all(&self, path: &Path) -> Result<(), String> {
-            self.calls.borrow_mut().push(format!("rmdir {}", path.display()));
+            self.calls
+                .borrow_mut()
+                .push(format!("rmdir {}", path.display()));
             Ok(())
         }
     }
