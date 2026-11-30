@@ -8,8 +8,8 @@ Thank you for wanting to help.
 2. Code, documentation or translations: fork the repository, create a branch
    from `main`, keep the change focused, and open a pull request against
    `main`. Say what the change does and why.
-3. If your change touches code, run the existing tests (`cargo test`) before you open
-   the pull request.
+3. If your change touches code, run the existing tests (`cargo test`) and format it
+   (`cargo fmt --all`; CI checks it) before you open the pull request.
 
 ## Contributor License Agreement
 
