@@ -19,7 +19,7 @@
 
 mod common;
 
-use arlecchino::{difftest, diffrun, midprun};
+use arlecchino::{diffrun, difftest, midprun};
 use std::path::PathBuf;
 
 const ENGINE: &str = "midp-rt";
@@ -76,12 +76,18 @@ fn difftest_of_a_jar_against_itself_passes() {
     };
     assert!(v.passed, "self-difftest must pass: {:?}", v.reasons);
     let baseline = v.baseline.expect("a baseline was requested");
-    assert!(baseline.sets_equal(), "the two calibration runs saw different state sets");
+    assert!(
+        baseline.sets_equal(),
+        "the two calibration runs saw different state sets"
+    );
     // the harness must leave both report shapes behind
     assert!(w.join("self").join("difftest_report.md").exists());
     assert!(w.join("self").join("difftest_report.json").exists());
     let report = std::fs::read_to_string(w.join("self").join("difftest_report.json")).unwrap();
-    assert!(report.contains("\"engine\": \"midp-rt\""), "the engine must be recorded");
+    assert!(
+        report.contains("\"engine\": \"midp-rt\""),
+        "the engine must be recorded"
+    );
     let _ = std::fs::remove_dir_all(&w);
 }
 
@@ -133,16 +139,31 @@ fn a_key_tap_produces_a_screen_state_the_idle_run_never_shows() {
         Err(e) => return common::skip(&format!("headless run unavailable: {e}")),
     };
     let inputs = tap_num5();
-    let keyed =
-        match midprun::run_headless_midp_rt(&jar, &w.join("keyed"), Some(&inputs), &o, None, true) {
-            Ok(r) => r,
-            Err(e) => return common::skip(&format!("headless run unavailable: {e}")),
-        };
-    assert!(idle.any_nonblank(), "the idle run captured nothing but blank frames");
+    let keyed = match midprun::run_headless_midp_rt(
+        &jar,
+        &w.join("keyed"),
+        Some(&inputs),
+        &o,
+        None,
+        true,
+    ) {
+        Ok(r) => r,
+        Err(e) => return common::skip(&format!("headless run unavailable: {e}")),
+    };
+    assert!(
+        idle.any_nonblank(),
+        "the idle run captured nothing but blank frames"
+    );
     let idle_states: std::collections::BTreeSet<String> = idle.hashes().into_iter().collect();
-    let new: Vec<String> =
-        keyed.hashes().into_iter().filter(|h| !idle_states.contains(h)).collect();
-    assert!(!new.is_empty(), "the key press produced no new screen state");
+    let new: Vec<String> = keyed
+        .hashes()
+        .into_iter()
+        .filter(|h| !idle_states.contains(h))
+        .collect();
+    assert!(
+        !new.is_empty(),
+        "the key press produced no new screen state"
+    );
     let _ = std::fs::remove_dir_all(&w);
 }
 

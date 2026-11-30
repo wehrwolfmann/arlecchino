@@ -42,8 +42,8 @@ pub fn engines_root_default() -> PathBuf {
 #[derive(Clone, Debug)]
 pub struct Engine {
     pub name: String,
-    pub type_: String,   // names | renamed
-    pub kind: String,    // jar | tool
+    pub type_: String, // names | renamed
+    pub kind: String,  // jar | tool
     pub path: String,
     pub args: Vec<String>,
     pub sources_subdir: String,
@@ -181,7 +181,9 @@ fn parse_raw(text: &str, is_json: bool) -> Result<RawConfig, String> {
 }
 
 /// Return (engines, config_source, engines_root).
-pub fn load_engines(explicit: Option<&str>) -> Result<(Vec<Engine>, ConfigSource, PathBuf), String> {
+pub fn load_engines(
+    explicit: Option<&str>,
+) -> Result<(Vec<Engine>, ConfigSource, PathBuf), String> {
     let src = find_config(explicit);
     let raw: RawConfig = match &src {
         ConfigSource::BuiltinDefault => parse_raw(DEFAULT_CONFIG_TOML, false)?,

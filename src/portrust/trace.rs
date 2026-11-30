@@ -49,7 +49,9 @@ fn is_noise(l: &str) -> bool {
 }
 
 fn object_ref(tok: &str) -> Option<i64> {
-    tok.strip_prefix('#').filter(|d| !d.is_empty() && d.bytes().all(|c| c.is_ascii_digit())).and_then(|d| d.parse().ok())
+    tok.strip_prefix('#')
+        .filter(|d| !d.is_empty() && d.bytes().all(|c| c.is_ascii_digit()))
+        .and_then(|d| d.parse().ok())
 }
 
 fn declared_id(l: &str) -> Option<i64> {
@@ -79,8 +81,19 @@ pub fn canonical(text: &str, opts: &CanonOptions) -> Canon {
     }
     let mut dropped: HashSet<i64> = opts.drop_ids.iter().copied().collect();
     if opts.drop_unreferenced {
-        let referenced: HashSet<i64> = kept.iter().flat_map(|l| l.split_whitespace().filter_map(object_ref).collect::<Vec<_>>()).collect();
-        dropped.extend(kept.iter().filter_map(|l| declared_id(l)).filter(|id| !referenced.contains(id)));
+        let referenced: HashSet<i64> = kept
+            .iter()
+            .flat_map(|l| {
+                l.split_whitespace()
+                    .filter_map(object_ref)
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        dropped.extend(
+            kept.iter()
+                .filter_map(|l| declared_id(l))
+                .filter(|id| !referenced.contains(id)),
+        );
     }
     let mut renumber: HashMap<i64, i64> = HashMap::new();
     let mut out = Vec::new();
@@ -89,16 +102,17 @@ pub fn canonical(text: &str, opts: &CanonOptions) -> Canon {
     let mut keys: Vec<String> = Vec::new();
     let mut in_frame = false;
     let mut frames = 0;
-    let mut flush = |body: &mut Vec<String>, keys: &mut Vec<String>, out: &mut Vec<String>, in_frame: bool| {
-        if in_frame && prev.as_ref() != Some(body) {
-            out.push("F".to_string());
-            out.extend(body.iter().cloned());
-            prev = Some(std::mem::take(body));
-            frames += 1;
-        }
-        body.clear();
-        out.append(keys);
-    };
+    let mut flush =
+        |body: &mut Vec<String>, keys: &mut Vec<String>, out: &mut Vec<String>, in_frame: bool| {
+            if in_frame && prev.as_ref() != Some(body) {
+                out.push("F".to_string());
+                out.extend(body.iter().cloned());
+                prev = Some(std::mem::take(body));
+                frames += 1;
+            }
+            body.clear();
+            out.append(keys);
+        };
     for l in kept {
         if l == "F" {
             flush(&mut body, &mut keys, &mut out, in_frame);
@@ -146,7 +160,12 @@ pub fn canonical(text: &str, opts: &CanonOptions) -> Canon {
 pub fn differing_lines(a: &[String], b: &[String]) -> usize {
     let prefix = a.iter().zip(b).take_while(|(x, y)| x == y).count();
     let (a, b) = (&a[prefix..], &b[prefix..]);
-    let suffix = a.iter().rev().zip(b.iter().rev()).take_while(|(x, y)| x == y).count();
+    let suffix = a
+        .iter()
+        .rev()
+        .zip(b.iter().rev())
+        .take_while(|(x, y)| x == y)
+        .count();
     let (a, b) = (&a[..a.len() - suffix], &b[..b.len() - suffix]);
     if a.is_empty() || b.is_empty() {
         return a.len() + b.len();
@@ -178,11 +197,32 @@ pub struct TraceDiff {
 
 /// Compares a midp-rt reference trace with the trace of a translation.
 /// `reference_drop` are ids midp-rt created itself (applied to the reference only).
-pub fn compare(reference: &str, port: &str, reference_drop: &[i64], drop_unreferenced: bool) -> TraceDiff {
-    let r = canonical(reference, &CanonOptions { drop_ids: reference_drop.to_vec(), drop_unreferenced });
-    let p = canonical(port, &CanonOptions { drop_ids: vec![], drop_unreferenced });
+pub fn compare(
+    reference: &str,
+    port: &str,
+    reference_drop: &[i64],
+    drop_unreferenced: bool,
+) -> TraceDiff {
+    let r = canonical(
+        reference,
+        &CanonOptions {
+            drop_ids: reference_drop.to_vec(),
+            drop_unreferenced,
+        },
+    );
+    let p = canonical(
+        port,
+        &CanonOptions {
+            drop_ids: vec![],
+            drop_unreferenced,
+        },
+    );
     let differing = differing_lines(&r.lines, &p.lines);
-    TraceDiff { reference: r, port: p, differing }
+    TraceDiff {
+        reference: r,
+        port: p,
+        differing,
+    }
 }
 
 /// Runs `jar` headless under midp-rt with `-Dmidprt.trace` and returns the trace
@@ -221,9 +261,14 @@ pub fn midp_rt_trace(
         format!("-Dmidprt.trace.frames={frames}"),
     ];
     argv.splice(1..1, props);
-    let r = crate::util::run_capture_in(&argv, Some(std::time::Duration::from_secs(300)), Some(work));
+    let r =
+        crate::util::run_capture_in(&argv, Some(std::time::Duration::from_secs(300)), Some(work));
     if !trace_file.exists() {
-        return Err(format!("midp-rt wrote no trace: {}{}", r.stderr.trim(), r.spawn_err.unwrap_or_default()));
+        return Err(format!(
+            "midp-rt wrote no trace: {}{}",
+            r.stderr.trim(),
+            r.spawn_err.unwrap_or_default()
+        ));
     }
     std::fs::read_to_string(&trace_file).map_err(|e| e.to_string())
 }
@@ -246,14 +291,29 @@ mod tests {
     #[test]
     fn drops_objects_never_used() {
         let t = "I 3 1x1 \"byte[10]\"\nI 4 2x2 \"/b.png\"\nF 0 t=0\ndrawImage #4 0 0 20\n";
-        let c = canonical(t, &CanonOptions { drop_ids: vec![], drop_unreferenced: true });
-        assert_eq!(c.lines, vec!["I 1 2x2 \"/b.png\"", "F", "drawImage #1 0 0 20"]);
+        let c = canonical(
+            t,
+            &CanonOptions {
+                drop_ids: vec![],
+                drop_unreferenced: true,
+            },
+        );
+        assert_eq!(
+            c.lines,
+            vec!["I 1 2x2 \"/b.png\"", "F", "drawImage #1 0 0 20"]
+        );
     }
 
     #[test]
     fn counts_differences_like_diff() {
-        let a: Vec<String> = ["x", "a", "b", "c", "y"].iter().map(|s| s.to_string()).collect();
-        let b: Vec<String> = ["x", "a", "c", "d", "y"].iter().map(|s| s.to_string()).collect();
+        let a: Vec<String> = ["x", "a", "b", "c", "y"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        let b: Vec<String> = ["x", "a", "c", "d", "y"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
         assert_eq!(differing_lines(&a, &b), 2);
         assert_eq!(differing_lines(&a, &a), 0);
     }

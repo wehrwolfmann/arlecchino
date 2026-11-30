@@ -60,7 +60,11 @@ pub fn sized_icons_dir(home: &Path, px: u32) -> PathBuf {
 /// Every icon file the launcher installs, in install order.
 pub fn icon_paths(home: &Path) -> Vec<PathBuf> {
     let mut v = vec![icons_dir(home).join(ICON_BASENAME)];
-    v.extend(SMALL_ICON_SIZES.iter().map(|px| sized_icons_dir(home, *px).join(ICON_BASENAME)));
+    v.extend(
+        SMALL_ICON_SIZES
+            .iter()
+            .map(|px| sized_icons_dir(home, *px).join(ICON_BASENAME)),
+    );
     v
 }
 
@@ -200,8 +204,14 @@ mod tests {
         assert!(ICON_SVG_SMALL.len() < ICON_SVG.len());
         for svg in [ICON_SVG, ICON_SVG_SMALL] {
             assert!(!svg.contains("base64"), "icon must not embed raster data");
-            assert!(!svg.contains("font-family"), "icon must not depend on fonts");
-            assert!(!svg.contains("xlink:href"), "icon must not have external references");
+            assert!(
+                !svg.contains("font-family"),
+                "icon must not depend on fonts"
+            );
+            assert!(
+                !svg.contains("xlink:href"),
+                "icon must not have external references"
+            );
         }
     }
 

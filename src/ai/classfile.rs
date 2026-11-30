@@ -190,7 +190,16 @@ pub fn parse_class(data: &[u8]) -> Option<ClassInfo> {
         .collect();
     class_refs.sort();
     class_refs.dedup();
-    Some(ClassInfo { access, name, super_name, interfaces, fields, methods, strings, class_refs })
+    Some(ClassInfo {
+        access,
+        name,
+        super_name,
+        interfaces,
+        fields,
+        methods,
+        strings,
+        class_refs,
+    })
 }
 
 /// Every parseable class of a jar, keyed by internal name.
@@ -215,13 +224,20 @@ pub fn manifest_classes(jar: &Path) -> Vec<String> {
     let Ok(bytes) = util::zip_read_entry(jar, "META-INF/MANIFEST.MF") else {
         return Vec::new();
     };
-    let text = String::from_utf8_lossy(&bytes).replace("\r\n ", "").replace("\n ", "");
+    let text = String::from_utf8_lossy(&bytes)
+        .replace("\r\n ", "")
+        .replace("\n ", "");
     let mut out = Vec::new();
     for line in text.lines() {
-        let Some((k, v)) = line.split_once(':') else { continue };
+        let Some((k, v)) = line.split_once(':') else {
+            continue;
+        };
         let k = k.trim();
         let v = v.trim();
-        if k.starts_with("MIDlet-") && k[7..].chars().all(|c| c.is_ascii_digit()) && !k[7..].is_empty() {
+        if k.starts_with("MIDlet-")
+            && k[7..].chars().all(|c| c.is_ascii_digit())
+            && !k[7..].is_empty()
+        {
             // MIDlet-1: Name, icon, class
             if let Some(cls) = v.rsplit(',').next() {
                 out.push(cls.trim().replace('.', "/"));

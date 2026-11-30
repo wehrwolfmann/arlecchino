@@ -927,8 +927,9 @@ pub fn generate_sources(src_root: &Path) -> Vec<PathBuf> {
 /// using the `MIDP_CALLBACKS` denylist.
 pub fn build_stub(dst: Option<&Path>, workdir: Option<&Path>) -> String {
     let dst: PathBuf = dst.map(|p| p.to_path_buf()).unwrap_or_else(stub_jar_path);
-    let work: PathBuf =
-        workdir.map(|p| p.to_path_buf()).unwrap_or_else(|| arlecchino_home().join("midp-stub-src"));
+    let work: PathBuf = workdir
+        .map(|p| p.to_path_buf())
+        .unwrap_or_else(|| arlecchino_home().join("midp-stub-src"));
     let src_root = work.join("src");
     let cls_root = work.join("classes");
     if cls_root.exists() {
@@ -967,8 +968,15 @@ pub fn build_stub(dst: Option<&Path>, workdir: Option<&Path>) -> String {
     let mut classes: Vec<PathBuf> = util::rglob_ext(&cls_root, "class");
     classes.sort();
     if r.status != Some(0) || classes.is_empty() {
-        let tail: String =
-            r.stderr.chars().rev().take(500).collect::<String>().chars().rev().collect();
+        let tail: String = r
+            .stderr
+            .chars()
+            .rev()
+            .take(500)
+            .collect::<String>()
+            .chars()
+            .rev()
+            .collect();
         return format!(
             "FAILED javac ({} classes; denylist fallback in effect). tail:\n{tail}",
             classes.len()
@@ -980,13 +988,21 @@ pub fn build_stub(dst: Option<&Path>, workdir: Option<&Path>) -> String {
     }
     let tmp = dst.with_extension("jar.tmp");
     if let Err(e) = pack_classes(&classes, &cls_root, &tmp) {
-        return format!("FAILED (cannot write {}: {e}; denylist fallback in effect)", tmp.display());
+        return format!(
+            "FAILED (cannot write {}: {e}; denylist fallback in effect)",
+            tmp.display()
+        );
     }
     if let Err(e) = std::fs::rename(&tmp, &dst) {
         let _ = std::fs::remove_file(&tmp);
         return format!("FAILED (cannot install {}: {e})", dst.display());
     }
-    format!("ok ({} classes, {} sources -> {})", classes.len(), srcs.len(), dst.display())
+    format!(
+        "ok ({} classes, {} sources -> {})",
+        classes.len(),
+        srcs.len(),
+        dst.display()
+    )
 }
 
 /// Zip the compiled stub classes (paths relative to `cls_root`) into `out_jar`.
@@ -998,7 +1014,8 @@ fn pack_classes(classes: &[PathBuf], cls_root: &Path, out_jar: &Path) -> Result<
     for cls in classes {
         let rel = cls.strip_prefix(cls_root).map_err(|e| e.to_string())?;
         let data = std::fs::read(cls).map_err(|e| e.to_string())?;
-        zout.start_file(rel.to_string_lossy().into_owned(), opts).map_err(|e| e.to_string())?;
+        zout.start_file(rel.to_string_lossy().into_owned(), opts)
+            .map_err(|e| e.to_string())?;
         std::io::Write::write_all(&mut zout, &data).map_err(|e| e.to_string())?;
     }
     zout.finish().map_err(|e| e.to_string())?;
@@ -1041,8 +1058,14 @@ mod tests {
     /// The composed unit is `package …;` + the signature body + a trailing newline.
     #[test]
     fn composed_unit_shape() {
-        let s = src("javax.microedition.midlet", "public abstract class MIDlet {\n}");
-        assert_eq!(s, "package javax.microedition.midlet;\n\npublic abstract class MIDlet {\n}\n");
+        let s = src(
+            "javax.microedition.midlet",
+            "public abstract class MIDlet {\n}",
+        );
+        assert_eq!(
+            s,
+            "package javax.microedition.midlet;\n\npublic abstract class MIDlet {\n}\n"
+        );
     }
 
     /// The stub really builds and carries the types whose callbacks the renamer probes.
@@ -1071,7 +1094,10 @@ mod tests {
             "javax/microedition/rms/RecordStore.class",
             "javax/microedition/io/Connector.class",
         ] {
-            assert!(names.iter().any(|n| n == want), "{want} missing from stub jar");
+            assert!(
+                names.iter().any(|n| n == want),
+                "{want} missing from stub jar"
+            );
         }
         let _ = std::fs::remove_dir_all(&work);
     }

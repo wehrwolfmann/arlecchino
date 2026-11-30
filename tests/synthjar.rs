@@ -29,8 +29,15 @@ use std::collections::BTreeMap;
 fn parse_mapping(text: &str) -> BTreeMap<String, String> {
     let mut out = BTreeMap::new();
     for line in text.lines() {
-        let Some((left, right)) = line.split_once("->") else { continue };
-        let new = right.trim().split_whitespace().next().unwrap_or("").to_string();
+        let Some((left, right)) = line.split_once("->") else {
+            continue;
+        };
+        let new = right
+            .trim()
+            .split_whitespace()
+            .next()
+            .unwrap_or("")
+            .to_string();
         out.insert(left.trim().to_string(), new);
     }
     out
@@ -44,7 +51,10 @@ fn synth_collisions_are_detected() {
         Err(e) => return common::skip(&e),
     };
     // the cheap pure pre-check must see the injected source-illegal collisions
-    assert!(rename::has_member_collisions(&synth.jar), "pre-check missed the injected collisions");
+    assert!(
+        rename::has_member_collisions(&synth.jar),
+        "pre-check missed the injected collisions"
+    );
     let _ = std::fs::remove_dir_all(&w);
 }
 
@@ -69,8 +79,14 @@ fn renamer_resolves_every_injected_collision() {
 
     // (a) duplicate field name, different descriptor: the int `a` is renamed, the
     //     original String `a` keeps its name (so it is absent from the map).
-    assert!(m.contains_key("Engine.a I"), "dup-field rename missing:\n{text}");
-    assert!(!m.contains_key("Engine.a Ljava/lang/String;"), "String a must keep its name:\n{text}");
+    assert!(
+        m.contains_key("Engine.a I"),
+        "dup-field rename missing:\n{text}"
+    );
+    assert!(
+        !m.contains_key("Engine.a Ljava/lang/String;"),
+        "String a must keep its name:\n{text}"
+    );
 
     // (b) return-type-only overload: the pair must be disambiguated.
     assert!(
@@ -79,12 +95,24 @@ fn renamer_resolves_every_injected_collision() {
     );
 
     // (c) type-shadow: the field whose simple name is an in-jar type, tagged.
-    assert!(m.contains_key("Engine.State I"), "type-shadow rename missing:\n{text}");
-    assert!(text.contains("(type-shadow)"), "type-shadow tag missing:\n{text}");
+    assert!(
+        m.contains_key("Engine.State I"),
+        "type-shadow rename missing:\n{text}"
+    );
+    assert!(
+        text.contains("(type-shadow)"),
+        "type-shadow tag missing:\n{text}"
+    );
 
     // (d) const-interface shadow: the colliding constant is renamed and tagged.
-    assert!(m.contains_key("Consts.b Z"), "const-iface-shadow rename missing:\n{text}");
-    assert!(text.contains("(const-iface-shadow)"), "const-iface-shadow tag missing:\n{text}");
+    assert!(
+        m.contains_key("Consts.b Z"),
+        "const-iface-shadow rename missing:\n{text}"
+    );
+    assert!(
+        text.contains("(const-iface-shadow)"),
+        "const-iface-shadow tag missing:\n{text}"
+    );
 
     // (e) MIDP callback: the genuine keyPressed(I)V is LOCKED, its twin renamed.
     assert!(
@@ -98,17 +126,32 @@ fn renamer_resolves_every_injected_collision() {
 
     // (f) self-name: `class Tally { static int Tally; }` is legal, but a decompiler
     //     prints the class's own static calls as `Tally.bump()` — the field must move.
-    assert!(m.contains_key("Tally.Tally I"), "self-name type-shadow rename missing:\n{text}");
+    assert!(
+        m.contains_key("Tally.Tally I"),
+        "self-name type-shadow rename missing:\n{text}"
+    );
 
     // (g) inherited: Frame never names type Part, its subclass Body does.
-    assert!(m.contains_key("Frame.Part I"), "inherited type-shadow rename missing:\n{text}");
+    assert!(
+        m.contains_key("Frame.Part I"),
+        "inherited type-shadow rename missing:\n{text}"
+    );
 
     // (h) reserved words: no source can spell `do` / `if`, so both move.
-    assert!(m.contains_key("Body.do ()I"), "keyword method rename missing:\n{text}");
-    assert!(m.contains_key("Holder.if I"), "keyword field rename missing:\n{text}");
+    assert!(
+        m.contains_key("Body.do ()I"),
+        "keyword method rename missing:\n{text}"
+    );
+    assert!(
+        m.contains_key("Holder.if I"),
+        "keyword field rename missing:\n{text}"
+    );
 
     // after renaming the jar must hold no source-illegal collisions at all
-    assert!(!rename::has_member_collisions(&jar2), "collisions survived the rename");
+    assert!(
+        !rename::has_member_collisions(&jar2),
+        "collisions survived the rename"
+    );
     let _ = std::fs::remove_dir_all(&w);
 }
 
@@ -124,9 +167,18 @@ fn mapping_matches_the_committed_golden_byte_for_byte() {
     };
     let mapping = w.join("synth.map.txt");
     let cp = synth.midp_stub.to_string_lossy().into_owned();
-    let res =
-        rename::run_renamer(&synth.jar, &w.join("synth.renamed.jar"), &mapping, None, Some(&cp), false);
-    assert!(res.is_some() && mapping.exists(), "renamer did not produce a mapping");
+    let res = rename::run_renamer(
+        &synth.jar,
+        &w.join("synth.renamed.jar"),
+        &mapping,
+        None,
+        Some(&cp),
+        false,
+    );
+    assert!(
+        res.is_some() && mapping.exists(),
+        "renamer did not produce a mapping"
+    );
 
     let produced = std::fs::read(&mapping).unwrap();
     let golden_path = common::golden_dir().join("synth_mapping.txt");
@@ -175,8 +227,11 @@ fn full_pipeline_has_zero_isolated_errors() {
         Ok(t) => t,
         Err(e) => return common::skip(&format!("no engine config: {e}")),
     };
-    let usable: Vec<_> =
-        engines.iter().filter(|e| e.enabled && e.resolve_path(&root).exists()).cloned().collect();
+    let usable: Vec<_> = engines
+        .iter()
+        .filter(|e| e.enabled && e.resolve_path(&root).exists())
+        .cloned()
+        .collect();
     if usable.is_empty() {
         return common::skip("no decompiler engines available on this machine");
     }
@@ -188,16 +243,28 @@ fn full_pipeline_has_zero_isolated_errors() {
     let out = w.join("out");
     std::fs::create_dir_all(&out).unwrap();
     let cp = synth.midp_stub.to_string_lossy().into_owned();
-    let (jar2, _mapping) =
-        rename::maybe_rename(&synth.jar, &out.join("_rename"), Some(&root), "on", Some(&cp), false);
+    let (jar2, _mapping) = rename::maybe_rename(
+        &synth.jar,
+        &out.join("_rename"),
+        Some(&root),
+        "on",
+        Some(&cp),
+        false,
+    );
     let data = core::decompile_all(&usable, &jar2, &out, &root, Some(&cp), 4);
     if data.is_empty() {
         let _ = std::fs::remove_dir_all(&w);
         return common::skip("no engine produced output");
     }
     let (_merge, total, _log, per) = core::merge_isolated(&data, &out, &jar2, Some(&cp), true);
-    assert_eq!(total, 0, "expected 0 isolated errors, got {total}; per-class={per:?}");
-    assert!(per.values().all(|v| *v == 0), "per-class errors remain: {per:?}");
+    assert_eq!(
+        total, 0,
+        "expected 0 isolated errors, got {total}; per-class={per:?}"
+    );
+    assert!(
+        per.values().all(|v| *v == 0),
+        "per-class errors remain: {per:?}"
+    );
     let _ = std::fs::remove_dir_all(&w);
 }
 
@@ -222,6 +289,9 @@ fn golden_mapping_covers_every_case() {
     ] {
         assert!(text.contains(want), "golden is missing {want:?}:\n{text}");
     }
-    assert!(!text.contains("Screen.keyPressed (I)V"), "golden must not rename the locked callback");
+    assert!(
+        !text.contains("Screen.keyPressed (I)V"),
+        "golden must not rename the locked callback"
+    );
     assert_eq!(text.lines().filter(|l| l.contains("->")).count(), 9);
 }

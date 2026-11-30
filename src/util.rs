@@ -128,7 +128,9 @@ pub fn run_inherit(argv: &[String]) -> i32 {
 }
 
 pub fn home_dir() -> PathBuf {
-    std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("/"))
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("/"))
 }
 
 /// Expand a leading `~` to the home directory (like `os.path.expanduser`).
@@ -188,7 +190,9 @@ pub fn zip_namelist(path: &Path) -> std::io::Result<Vec<String>> {
     let mut ar = zip::ZipArchive::new(f).map_err(|e| std::io::Error::other(e.to_string()))?;
     let mut out = Vec::with_capacity(ar.len());
     for i in 0..ar.len() {
-        let e = ar.by_index(i).map_err(|e| std::io::Error::other(e.to_string()))?;
+        let e = ar
+            .by_index(i)
+            .map_err(|e| std::io::Error::other(e.to_string()))?;
         out.push(e.name().to_string());
     }
     Ok(out)
@@ -211,7 +215,8 @@ pub fn zip_extract_all(path: &Path, dest: &Path) -> std::io::Result<()> {
     let f = std::fs::File::open(path)?;
     let mut ar = zip::ZipArchive::new(f).map_err(|e| std::io::Error::other(e.to_string()))?;
     std::fs::create_dir_all(dest)?;
-    ar.extract(dest).map_err(|e| std::io::Error::other(e.to_string()))
+    ar.extract(dest)
+        .map_err(|e| std::io::Error::other(e.to_string()))
 }
 
 /// Create a fresh unique temp directory with the given prefix.
@@ -261,7 +266,11 @@ pub fn rglob_ext(dir: &Path, ext: &str) -> Vec<PathBuf> {
     let suffix = format!(".{ext}");
     walk_files(dir)
         .into_iter()
-        .filter(|p| p.file_name().map(|n| n.to_string_lossy().ends_with(&suffix)).unwrap_or(false))
+        .filter(|p| {
+            p.file_name()
+                .map(|n| n.to_string_lossy().ends_with(&suffix))
+                .unwrap_or(false)
+        })
         .collect()
 }
 

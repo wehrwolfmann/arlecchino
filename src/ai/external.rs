@@ -15,7 +15,11 @@ use crate::{midp_stub, util};
 use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
-pub fn load(classes: &BTreeMap<String, ClassInfo>, use_stub: bool, use_javap: bool) -> ExternalModel {
+pub fn load(
+    classes: &BTreeMap<String, ClassInfo>,
+    use_stub: bool,
+    use_javap: bool,
+) -> ExternalModel {
     let mut m = ExternalModel::builtin();
     if use_stub {
         if let Some(stub) = midp_stub::ensure_stub() {
@@ -31,7 +35,9 @@ pub fn load(classes: &BTreeMap<String, ClassInfo>, use_stub: bool, use_javap: bo
         for _round in 0..8 {
             let unknown = unknown_supertypes(classes, &m)
                 .into_iter()
-                .filter(|n| (n.starts_with("java/") || n.starts_with("javax/")) && !tried.contains(n))
+                .filter(|n| {
+                    (n.starts_with("java/") || n.starts_with("javax/")) && !tried.contains(n)
+                })
                 .collect::<Vec<_>>();
             if unknown.is_empty() {
                 break;
@@ -46,9 +52,15 @@ pub fn load(classes: &BTreeMap<String, ClassInfo>, use_stub: bool, use_javap: bo
 }
 
 /// External supertypes (transitively) that the model does not know yet.
-pub fn unknown_supertypes(classes: &BTreeMap<String, ClassInfo>, m: &ExternalModel) -> BTreeSet<String> {
+pub fn unknown_supertypes(
+    classes: &BTreeMap<String, ClassInfo>,
+    m: &ExternalModel,
+) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
-    let mut work: Vec<String> = classes.values().flat_map(|c| c.supertypes().cloned().collect::<Vec<_>>()).collect();
+    let mut work: Vec<String> = classes
+        .values()
+        .flat_map(|c| c.supertypes().cloned().collect::<Vec<_>>())
+        .collect();
     let mut seen = BTreeSet::new();
     while let Some(s) = work.pop() {
         if !seen.insert(s.clone()) {
@@ -95,17 +107,31 @@ pub fn parse_javap(text: &str) -> Vec<ClassInfo> {
     let mut pending: Option<(String, bool, bool)> = None; // (name, is_method, is_static)
     for raw in text.lines() {
         let line = raw.trim();
-        if line.ends_with('{') && (line.contains(" class ") || line.contains(" interface ") || line.starts_with("class ") || line.starts_with("interface ")) {
+        if line.ends_with('{')
+            && (line.contains(" class ")
+                || line.contains(" interface ")
+                || line.starts_with("class ")
+                || line.starts_with("interface "))
+        {
             if let Some(c) = cur.take() {
                 out.push(c);
             }
             let head = strip_generics(line.trim_end_matches('{'));
             let words: Vec<&str> = head.split_whitespace().collect();
-            let kw = words.iter().position(|w| *w == "class" || *w == "interface");
+            let kw = words
+                .iter()
+                .position(|w| *w == "class" || *w == "interface");
             let Some(kw) = kw else { continue };
             let is_iface = words[kw] == "interface";
-            let name = words.get(kw + 1).map(|s| s.replace('.', "/")).unwrap_or_default();
-            let mut super_name = if is_iface { Some("java/lang/Object".to_string()) } else { None };
+            let name = words
+                .get(kw + 1)
+                .map(|s| s.replace('.', "/"))
+                .unwrap_or_default();
+            let mut super_name = if is_iface {
+                Some("java/lang/Object".to_string())
+            } else {
+                None
+            };
             let mut interfaces = Vec::new();
             let mut mode = "";
             for w in &words[kw + 2..] {
@@ -143,7 +169,11 @@ pub fn parse_javap(text: &str) -> Vec<ClassInfo> {
         if let Some(d) = line.strip_prefix("descriptor:") {
             if let (Some((name, is_method, is_static)), Some(c)) = (pending.take(), cur.as_mut()) {
                 let access = ACC_PUBLIC | if is_static { ACC_STATIC } else { 0 };
-                let mm = Member { access, name, desc: d.trim().to_string() };
+                let mm = Member {
+                    access,
+                    name,
+                    desc: d.trim().to_string(),
+                };
                 if is_method {
                     c.methods.push(mm);
                 } else {
@@ -157,8 +187,15 @@ pub fn parse_javap(text: &str) -> Vec<ClassInfo> {
             let decl = decl.split(" throws ").next().unwrap_or("").to_string();
             let is_static = decl.split_whitespace().any(|w| w == "static");
             if let Some(p) = decl.find('(') {
-                let name = decl[..p].split_whitespace().last().unwrap_or("").to_string();
-                let cls = cur.as_ref().map(|c| c.name.replace('/', ".")).unwrap_or_default();
+                let name = decl[..p]
+                    .split_whitespace()
+                    .last()
+                    .unwrap_or("")
+                    .to_string();
+                let cls = cur
+                    .as_ref()
+                    .map(|c| c.name.replace('/', "."))
+                    .unwrap_or_default();
                 if name == cls || name.is_empty() || decl.trim() == "static {}" {
                     pending = None; // constructor
                 } else {
@@ -209,6 +246,9 @@ public interface java.util.Comparator<T> {
         assert!(v[0].methods[1].is_static());
         assert_eq!(v[1].name, "java/util/Comparator");
         assert!(v[1].is_interface());
-        assert_eq!(v[1].methods[0].desc, "(Ljava/lang/Object;Ljava/lang/Object;)I");
+        assert_eq!(
+            v[1].methods[0].desc,
+            "(Ljava/lang/Object;Ljava/lang/Object;)I"
+        );
     }
 }

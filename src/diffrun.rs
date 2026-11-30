@@ -225,12 +225,16 @@ pub fn encode_input(ev: &InputEvent) -> Result<Vec<u8>, String> {
 }
 
 fn send(stdin: &mut impl Write, op: u8, code: i64) -> Result<(), String> {
-    stdin.write_all(&encode_cmd(op, code)).map_err(|e| e.to_string())?;
+    stdin
+        .write_all(&encode_cmd(op, code))
+        .map_err(|e| e.to_string())?;
     stdin.flush().map_err(|e| e.to_string())
 }
 
 fn send_path(stdin: &mut impl Write, op: u8, path: &str) -> Result<(), String> {
-    stdin.write_all(&encode_path_cmd(op, path)).map_err(|e| e.to_string())?;
+    stdin
+        .write_all(&encode_path_cmd(op, path))
+        .map_err(|e| e.to_string())?;
     stdin.flush().map_err(|e| e.to_string())
 }
 
@@ -312,7 +316,10 @@ pub fn run_headless(
     opts: &RunOpts,
     lr_jar: Option<&Path>,
 ) -> Result<HeadlessResult, String> {
-    let lr = match lr_jar.map(|p| p.to_path_buf()).or_else(|| find_freej2me_lr(None, None)) {
+    let lr = match lr_jar
+        .map(|p| p.to_path_buf())
+        .or_else(|| find_freej2me_lr(None, None))
+    {
         Some(p) => p,
         None => {
             return Err("freej2me-lr.jar not found — run `arlecchino setup` \
@@ -330,10 +337,7 @@ pub fn run_headless(
     }
 
     std::fs::create_dir_all(out_dir).map_err(|e| e.to_string())?;
-    let rms = opts
-        .rms_dir
-        .clone()
-        .unwrap_or_else(|| out_dir.join("rms"));
+    let rms = opts.rms_dir.clone().unwrap_or_else(|| out_dir.join("rms"));
     std::fs::create_dir_all(&rms).map_err(|e| e.to_string())?;
 
     // The frontend decodes the jar path with the MIDlet's encoding (ISO_8859_1 by default) —
@@ -432,13 +436,21 @@ fn run_once(
         let r = await_ready(&mut stdout, &fired);
         ready.store(true, std::sync::atomic::Ordering::SeqCst);
         r?;
-        send_path(&mut stdin, 11, &format!("{}{}", rms.display(), std::path::MAIN_SEPARATOR))?;
+        send_path(
+            &mut stdin,
+            11,
+            &format!("{}{}", rms.display(), std::path::MAIN_SEPARATOR),
+        )?;
         send_path(&mut stdin, 10, &jar.to_string_lossy())?;
         std::thread::sleep(Duration::from_secs_f64(opts.boot_wait_s));
 
         // period for mapping t_ms -> frame index in deterministic mode
         // (a neutral 100 ms if frame_period_ms == 0)
-        let det_period = if opts.frame_period_ms != 0 { opts.frame_period_ms } else { 100 };
+        let det_period = if opts.frame_period_ms != 0 {
+            opts.frame_period_ms
+        } else {
+            100
+        };
         let t0 = Instant::now();
         for i in 0..opts.max_frames {
             if opts.deterministic_capture {
@@ -450,7 +462,11 @@ fn run_once(
                 }
             } else {
                 let now_ms = t0.elapsed().as_secs_f64() * 1000.0;
-                while pending.front().map(|e| e.t_ms as f64 <= now_ms).unwrap_or(false) {
+                while pending
+                    .front()
+                    .map(|e| e.t_ms as f64 <= now_ms)
+                    .unwrap_or(false)
+                {
                     inject_input(&mut stdin, &pending.pop_front().unwrap())?;
                 }
             }
@@ -508,7 +524,10 @@ fn run_once(
 /// hung forever. Here the deadline is guarded by a separate thread: when it
 /// expires it kills OUR OWN child process by its handle — the read hits EOF and
 /// we return a clear error.
-fn await_ready(stdout: &mut impl Read, watchdog: &std::sync::Arc<std::sync::atomic::AtomicBool>) -> Result<(), String> {
+fn await_ready(
+    stdout: &mut impl Read,
+    watchdog: &std::sync::Arc<std::sync::atomic::AtomicBool>,
+) -> Result<(), String> {
     use std::sync::atomic::Ordering;
     let mut line: Vec<u8> = Vec::new();
     loop {
@@ -567,11 +586,19 @@ pub fn diff_rms(
     let mut out = BTreeMap::new();
     out.insert(
         "added".to_string(),
-        after.keys().filter(|k| !before.contains_key(*k)).cloned().collect(),
+        after
+            .keys()
+            .filter(|k| !before.contains_key(*k))
+            .cloned()
+            .collect(),
     );
     out.insert(
         "removed".to_string(),
-        before.keys().filter(|k| !after.contains_key(*k)).cloned().collect(),
+        before
+            .keys()
+            .filter(|k| !after.contains_key(*k))
+            .cloned()
+            .collect(),
     );
     out.insert(
         "changed".to_string(),
@@ -599,7 +626,11 @@ unsafe fn libc_kill(_pid: i32) {}
 pub fn which(bin: &str) -> Option<PathBuf> {
     let p = Path::new(bin);
     if p.is_absolute() {
-        return if p.exists() { Some(p.to_path_buf()) } else { None };
+        return if p.exists() {
+            Some(p.to_path_buf())
+        } else {
+            None
+        };
     }
     let path = std::env::var_os("PATH")?;
     for dir in std::env::split_paths(&path) {

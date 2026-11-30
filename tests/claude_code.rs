@@ -30,7 +30,13 @@ fn fake(tag: &str, body: &str) -> (PathBuf, PathBuf) {
 fn install_script(bin: &Path, text: &str) {
     let tmp = bin.with_extension("src");
     std::fs::write(&tmp, text).unwrap();
-    let st = std::process::Command::new("install").arg("-m").arg("0755").arg(&tmp).arg(bin).status().expect("run install");
+    let st = std::process::Command::new("install")
+        .arg("-m")
+        .arg("0755")
+        .arg(&tmp)
+        .arg(bin)
+        .status()
+        .expect("run install");
     assert!(st.success(), "install {} failed", bin.display());
 }
 
@@ -48,11 +54,17 @@ fn cfg(bin: &Path, timeout: Duration) -> ProviderConfig {
 }
 
 fn req(text: &str) -> ChatRequest {
-    ChatRequest { system: "You name things.".into(), messages: vec![ChatMessage::user(text)], max_tokens: 100 }
+    ChatRequest {
+        system: "You name things.".into(),
+        messages: vec![ChatMessage::user(text)],
+        max_tokens: 100,
+    }
 }
 
 fn calls(dir: &Path) -> usize {
-    std::fs::read_to_string(dir.join("calls")).map(|s| s.lines().count()).unwrap_or(0)
+    std::fs::read_to_string(dir.join("calls"))
+        .map(|s| s.lines().count())
+        .unwrap_or(0)
 }
 
 #[test]
@@ -65,15 +77,34 @@ fn success_reads_result_and_sends_prompt_on_stdin_with_tools_off() {
     assert_eq!(m.chat(&req("rename class a")).unwrap(), "{\"a\":1}");
     assert_eq!(m.usage().calls, 1);
     assert_eq!(m.usage().input_tokens, 7);
-    assert_eq!(std::fs::read_to_string(dir.join("stdin")).unwrap(), "rename class a");
-    let args: Vec<String> = std::fs::read_to_string(dir.join("args")).unwrap().lines().map(String::from).collect();
+    assert_eq!(
+        std::fs::read_to_string(dir.join("stdin")).unwrap(),
+        "rename class a"
+    );
+    let args: Vec<String> = std::fs::read_to_string(dir.join("args"))
+        .unwrap()
+        .lines()
+        .map(String::from)
+        .collect();
     let i = args.iter().position(|a| a == "--tools").expect("--tools");
     assert_eq!(args[i + 1], "", "every tool disabled");
-    for want in ["-p", "--output-format", "json", "--strict-mcp-config", "--no-session-persistence"] {
+    for want in [
+        "-p",
+        "--output-format",
+        "json",
+        "--strict-mcp-config",
+        "--no-session-persistence",
+    ] {
         assert!(args.iter().any(|a| a == want), "missing {want} in {args:?}");
     }
-    assert!(!args.iter().any(|a| a == "--model"), "no model unless one is configured");
-    assert!(!args.iter().any(|a| a.contains("rename class a")), "prompt must not be on the command line");
+    assert!(
+        !args.iter().any(|a| a == "--model"),
+        "no model unless one is configured"
+    );
+    assert!(
+        !args.iter().any(|a| a.contains("rename class a")),
+        "prompt must not be on the command line"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -99,24 +130,40 @@ fn hung_program_is_killed_at_the_timeout() {
     let t = Instant::now();
     let e = m.chat(&req("q")).unwrap_err();
     assert!(e.contains("timed out"), "{e}");
-    assert!(t.elapsed() < Duration::from_secs(10), "took {:?}", t.elapsed());
+    assert!(
+        t.elapsed() < Duration::from_secs(10),
+        "took {:?}",
+        t.elapsed()
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
 fn garbage_output_is_an_error_that_shows_what_came_back() {
-    let (dir, bin) = fake("junk", "echo 'Welcome! something went sideways'; echo oops >&2; exit 3");
+    let (dir, bin) = fake(
+        "junk",
+        "echo 'Welcome! something went sideways'; echo oops >&2; exit 3",
+    );
     let m = ClaudeCodeModel::new(cfg(&bin, Duration::from_secs(30))).unwrap();
     let e = m.chat(&req("q")).unwrap_err();
-    assert!(e.contains("no JSON") && e.contains("exit 3") && e.contains("sideways"), "{e}");
+    assert!(
+        e.contains("no JSON") && e.contains("exit 3") && e.contains("sideways"),
+        "{e}"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
 #[test]
 fn missing_program_fails_before_any_request() {
-    let c = cfg(Path::new("/nonexistent/arlecchino-test/claude"), Duration::from_secs(1));
+    let c = cfg(
+        Path::new("/nonexistent/arlecchino-test/claude"),
+        Duration::from_secs(1),
+    );
     let e = ClaudeCodeModel::new(c).err().expect("must fail");
-    assert!(e.contains("not found") && e.contains("ARLECCHINO_CLAUDE_BIN"), "{e}");
+    assert!(
+        e.contains("not found") && e.contains("ARLECCHINO_CLAUDE_BIN"),
+        "{e}"
+    );
 }
 
 #[test]
@@ -144,17 +191,29 @@ fn provider_is_off_unless_asked_for_and_reads_the_program_from_config() {
     let dir = util::make_temp_dir("arl-cc-cfg").unwrap();
     let p = dir.join("ai.toml");
     std::fs::write(&p, "[ai]\nprovider = \"claude-code\"\nclaude_bin = \"/opt/x/claude\"\nclaude_args = [\"--safe-mode\"]\ntimeout_secs = 42\n").unwrap();
-    if std::env::var("ARLECCHINO_AI_PROVIDER").is_err() && std::env::var("ARLECCHINO_CLAUDE_BIN").is_err() {
+    if std::env::var("ARLECCHINO_AI_PROVIDER").is_err()
+        && std::env::var("ARLECCHINO_CLAUDE_BIN").is_err()
+    {
         let d = ProviderConfig::resolve(&Default::default()).unwrap();
-        assert_eq!(d.kind, ProviderKind::Anthropic, "claude-code is never the default");
-        let o = arlecchino::ai::provider::ProviderOverrides { config: Some(p), ..Default::default() };
+        assert_eq!(
+            d.kind,
+            ProviderKind::Anthropic,
+            "claude-code is never the default"
+        );
+        let o = arlecchino::ai::provider::ProviderOverrides {
+            config: Some(p),
+            ..Default::default()
+        };
         let c = ProviderConfig::resolve(&o).unwrap();
         assert_eq!(c.kind, ProviderKind::ClaudeCode);
         assert_eq!(c.claude_bin, "/opt/x/claude");
         assert_eq!(c.claude_args, vec!["--safe-mode".to_string()]);
         assert_eq!(c.timeout, Duration::from_secs(42));
         assert_eq!(c.id(), "claude-code");
-        assert!(c.is_remote(), "the CLI sends the prompt off the machine, so the consent prompt applies");
+        assert!(
+            c.is_remote(),
+            "the CLI sends the prompt off the machine, so the consent prompt applies"
+        );
     }
     let _ = std::fs::remove_dir_all(&dir);
 }

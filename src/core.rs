@@ -38,7 +38,9 @@ pub struct EngineData {
 /// EVERY engine, in CONFIG order — the reference walks its insertion-ordered dict,
 /// so anything that reports per-engine results (the per-class report) must walk the
 /// same order and not the map's alphabetical one.
-pub fn all_in_config_order(engine_data: &BTreeMap<String, EngineData>) -> Vec<(&String, &EngineData)> {
+pub fn all_in_config_order(
+    engine_data: &BTreeMap<String, EngineData>,
+) -> Vec<(&String, &EngineData)> {
     let mut v: Vec<(&String, &EngineData)> = engine_data.iter().collect();
     v.sort_by_key(|(_, d)| d.order);
     v
@@ -79,7 +81,10 @@ pub fn run_decompiler(eng: &Engine, jar: &Path, outdir: &Path, root: &Path) -> P
     if eng.normalize != "none" {
         let moved = normalize::apply(&eng.normalize, &src, true);
         if moved > 0 {
-            println!("    [{}] normalised {moved} file(s) out of defpackage", eng.name);
+            println!(
+                "    [{}] normalised {moved} file(s) out of defpackage",
+                eng.name
+            );
         }
     }
     src
@@ -96,7 +101,10 @@ pub fn collect_java(srcdir: &Path) -> BTreeMap<String, PathBuf> {
         if p.file_name().map(|n| n == "_sources.txt").unwrap_or(false) {
             continue;
         }
-        if !util::read_text_lossy(&p).map(|t| TOP_TYPE_RE.is_match(&t)).unwrap_or(false) {
+        if !util::read_text_lossy(&p)
+            .map(|t| TOP_TYPE_RE.is_match(&t))
+            .unwrap_or(false)
+        {
             continue;
         }
         if let Ok(rel) = p.strip_prefix(srcdir) {
@@ -416,7 +424,10 @@ pub fn compile_best_effort(
     };
 
     let jar_names: HashSet<String> = match orig_jar {
-        Some(j) if j.exists() => util::zip_namelist(j).unwrap_or_default().into_iter().collect(),
+        Some(j) if j.exists() => util::zip_namelist(j)
+            .unwrap_or_default()
+            .into_iter()
+            .collect(),
         _ => HashSet::new(),
     };
 

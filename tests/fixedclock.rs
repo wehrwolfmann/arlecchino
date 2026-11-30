@@ -123,7 +123,11 @@ fn build_jar(w: &Path, name: &str, src_text: &str) -> Result<PathBuf, String> {
 }
 
 fn run_jar_stdout(jar: &Path) -> String {
-    let argv = vec![common::java(), "-jar".into(), jar.to_string_lossy().into_owned()];
+    let argv = vec![
+        common::java(),
+        "-jar".into(),
+        jar.to_string_lossy().into_owned(),
+    ];
     let r = arlecchino::util::run_capture(&argv, Some(Duration::from_secs(120)));
     assert!(r.success(), "java -jar failed: {}", r.stderr);
     r.stdout
@@ -147,7 +151,11 @@ fn has_stackmap(jar: &Path, entry: &str, w: &Path) -> Option<bool> {
     if !r.success() {
         return None;
     }
-    Some(r.stdout.lines().any(|l| l.trim().starts_with("StackMapTable:")))
+    Some(
+        r.stdout
+            .lines()
+            .any(|l| l.trim().starts_with("StackMapTable:")),
+    )
 }
 
 // ───────────────────────────── straight-line fixture ────────────────────────
@@ -180,14 +188,21 @@ fn transform_rewrites_time_and_rng_calls() {
         Err(e) => return common::skip(&e),
     };
     let out = w.join("clocky.fixedclock.jar");
-    assert_eq!(fixedclock::transform(&jar, &out, None, false).as_deref(), Some(out.as_path()));
+    assert_eq!(
+        fixedclock::transform(&jar, &out, None, false).as_deref(),
+        Some(out.as_path())
+    );
     assert!(
         common::jar_entries(&out).contains("arlecchino/det/Det.class"),
         "the self-contained Det runtime must ship inside the jar"
     );
 
     let cls = w.join("Clocky.class");
-    std::fs::write(&cls, arlecchino::util::zip_read_entry(&out, "Clocky.class").unwrap()).unwrap();
+    std::fs::write(
+        &cls,
+        arlecchino::util::zip_read_entry(&out, "Clocky.class").unwrap(),
+    )
+    .unwrap();
     let argv = vec![
         arlecchino::util::tool("ARLECCHINO_JAVAP", "javap"),
         "-p".into(),
@@ -199,10 +214,18 @@ fn transform_rewrites_time_and_rng_calls() {
         return common::skip("javap unavailable");
     }
     let text = r.stdout;
-    for gone in ["java/lang/System.currentTimeMillis", "java/lang/System.nanoTime", "java/lang/Math.random"] {
+    for gone in [
+        "java/lang/System.currentTimeMillis",
+        "java/lang/System.nanoTime",
+        "java/lang/Math.random",
+    ] {
         assert!(!text.contains(gone), "{gone} survived the rewrite");
     }
-    for present in ["arlecchino/det/Det.currentTimeMillis", "arlecchino/det/Det.nanoTime", "arlecchino/det/Det.random"] {
+    for present in [
+        "arlecchino/det/Det.currentTimeMillis",
+        "arlecchino/det/Det.nanoTime",
+        "arlecchino/det/Det.random",
+    ] {
         assert!(text.contains(present), "{present} redirect missing");
     }
     let _ = std::fs::remove_dir_all(&w);
@@ -265,7 +288,10 @@ fn a_modern_classfile_keeps_its_stackmap_frames() {
     }
     let out = w.join("branchy.fixedclock.jar");
     assert!(fixedclock::transform(&jar, &out, None, false).is_some());
-    assert_eq!(common::class_major(&out, "Branchy.class"), common::class_major(&jar, "Branchy.class"));
+    assert_eq!(
+        common::class_major(&out, "Branchy.class"),
+        common::class_major(&jar, "Branchy.class")
+    );
     match has_stackmap(&out, "Branchy.class", &w) {
         None => return common::skip("javap unavailable"),
         Some(v) => assert!(v, "StackMapTable was dropped — the class will not verify"),
@@ -339,17 +365,28 @@ fn a_legacy_classfile_takes_the_frameless_path() {
     data[7] = 49;
     std::fs::write(&cls, &data).unwrap();
     let jar = w.join("legacy49.jar");
-    common::pack_jar(&cls_dir, &jar, Some("Manifest-Version: 1.0\nMain-Class: Legacy\n\n"));
+    common::pack_jar(
+        &cls_dir,
+        &jar,
+        Some("Manifest-Version: 1.0\nMain-Class: Legacy\n\n"),
+    );
     assert_eq!(common::class_major(&jar, "Legacy.class"), 49);
 
     let out = w.join("legacy49.fixedclock.jar");
     assert!(fixedclock::transform(&jar, &out, None, false).is_some());
-    assert_eq!(common::class_major(&out, "Legacy.class"), 49, "the class version must be untouched");
+    assert_eq!(
+        common::class_major(&out, "Legacy.class"),
+        49,
+        "the class version must be untouched"
+    );
     match has_stackmap(&out, "Legacy.class", &w) {
         None => return common::skip("javap unavailable"),
         Some(v) => assert!(!v, "the legacy path unexpectedly started emitting frames"),
     }
-    assert!(!run_jar_stdout(&out).trim().is_empty(), "instrumented legacy class produced no output");
+    assert!(
+        !run_jar_stdout(&out).trim().is_empty(),
+        "instrumented legacy class produced no output"
+    );
     let _ = std::fs::remove_dir_all(&w);
 }
 

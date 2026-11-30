@@ -8,7 +8,7 @@
 
 mod common;
 
-use arlecchino::ai_model::{ScriptedModel, Role};
+use arlecchino::ai_model::{Role, ScriptedModel};
 use arlecchino::aifix::{self, Options, Workspace};
 use arlecchino::util;
 use std::path::{Path, PathBuf};
@@ -204,10 +204,19 @@ fn fixing_reply_is_accepted_and_substituted() {
     let p = &req.messages[0].content;
     assert!(p.contains("var3"), "javac error missing from the prompt");
     assert!(p.contains("### cfr"), "other engine's variant missing");
-    assert!(p.contains("(String) items[i].weight()"), "divergent hunk missing");
+    assert!(
+        p.contains("(String) items[i].weight()"),
+        "divergent hunk missing"
+    );
     if common::have("javap") {
-        assert!(p.contains("public int weight()"), "referenced signature missing");
-        assert!(p.contains("Original bytecode of the methods"), "bytecode of failing method missing");
+        assert!(
+            p.contains("public int weight()"),
+            "referenced signature missing"
+        );
+        assert!(
+            p.contains("Original bytecode of the methods"),
+            "bytecode of failing method missing"
+        );
     }
 
     // journal + report
@@ -240,7 +249,11 @@ fn breaking_then_fixing_reply_feeds_the_new_error_back() {
     assert_eq!(m.len(), 3);
     assert_eq!(m[1].role, Role::Assistant);
     assert_eq!(m[2].role, Role::User);
-    assert!(m[2].content.contains("var4"), "new error not fed back: {}", m[2].content);
+    assert!(
+        m[2].content.contains("var4"),
+        "new error not fed back: {}",
+        m[2].content
+    );
     assert_eq!(merged_text(&f), COUNTER);
     let _ = std::fs::remove_dir_all(&f.root);
 }
@@ -258,20 +271,43 @@ fn endlessly_wrong_model_hits_the_attempt_limit_and_changes_nothing() {
         fenced(&COUNTER.replace("class Counter", "class Tally")),
         fenced(&MERGED_BROKEN.replace("var3", "var8")),
     ]);
-    let opts = Options { max_attempts: 4, ..Options::default() };
+    let opts = Options {
+        max_attempts: 4,
+        ..Options::default()
+    };
     let s = aifix::run(&model, &f.ws, None, &opts);
 
     assert_eq!(s.accepted, 0);
     assert_eq!(s.rejected, 1);
     assert_eq!(s.failing_after, 1);
     assert_eq!(s.attempts_total, 4);
-    let outcomes: Vec<&str> = s.classes[0].attempts.iter().map(|a| a.outcome.as_str()).collect();
-    assert_eq!(outcomes, vec!["compile_errors", "no_code", "not_same_unit", "compile_errors"]);
+    let outcomes: Vec<&str> = s.classes[0]
+        .attempts
+        .iter()
+        .map(|a| a.outcome.as_str())
+        .collect();
+    assert_eq!(
+        outcomes,
+        vec![
+            "compile_errors",
+            "no_code",
+            "not_same_unit",
+            "compile_errors"
+        ]
+    );
     assert_eq!(s.isolated_errors_after, s.isolated_errors_before);
     assert_eq!(s.tree_errors_after, s.tree_errors_before);
-    assert_eq!(merged_text(&f), MERGED_BROKEN, "a rejected class must stay untouched");
+    assert_eq!(
+        merged_text(&f),
+        MERGED_BROKEN,
+        "a rejected class must stay untouched"
+    );
     // every candidate is kept for inspection
-    assert!(f.ws.work.join("attempts/demo__Counter.java.attempt1.java").exists());
+    assert!(f
+        .ws
+        .work
+        .join("attempts/demo__Counter.java.attempt1.java")
+        .exists());
     let _ = std::fs::remove_dir_all(&f.root);
 }
 
@@ -289,7 +325,10 @@ fn compiling_but_drifting_reply_is_rejected_by_the_semantic_gate() {
 
     let c = &s.classes[0];
     assert_eq!(c.attempts[0].outcome, "drift");
-    assert!(matches!(c.attempts[0].gate, Some(aifix::Gate::Drift { .. })));
+    assert!(matches!(
+        c.attempts[0].gate,
+        Some(aifix::Gate::Drift { .. })
+    ));
     assert_eq!(c.attempts[1].outcome, "accepted");
     let fb = &model.requests()[1].messages[2].content;
     assert!(fb.contains("add("), "drifting method not named: {fb}");
@@ -302,7 +341,10 @@ fn compiling_but_drifting_reply_is_rejected_by_the_semantic_gate() {
         Err(e) => return common::skip(&e),
     };
     let model = ScriptedModel::new([fenced(DRIFTING)]);
-    let opts = Options { semantic_gate: false, ..Options::default() };
+    let opts = Options {
+        semantic_gate: false,
+        ..Options::default()
+    };
     let s = aifix::run(&model, &g.ws, None, &opts);
     assert_eq!(s.accepted, 1);
     assert_eq!(merged_text(&g), DRIFTING);
@@ -317,7 +359,10 @@ fn dry_run_writes_prompts_and_calls_nobody() {
         Err(e) => return common::skip(&e),
     };
     let model = ScriptedModel::new(Vec::<String>::new());
-    let opts = Options { dry_run: true, ..Options::default() };
+    let opts = Options {
+        dry_run: true,
+        ..Options::default()
+    };
     let s = aifix::run(&model, &f.ws, None, &opts);
     assert!(model.requests().is_empty());
     assert_eq!(s.classes[0].status, "dry_run");

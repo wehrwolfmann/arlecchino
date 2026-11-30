@@ -76,7 +76,11 @@ fn default_origin() -> String {
 
 impl NameEntry {
     pub fn key(&self) -> (Kind, String, String, String) {
-        let desc = if self.local.is_empty() { self.desc.clone() } else { format!("{}#{}", self.desc, self.local) };
+        let desc = if self.local.is_empty() {
+            self.desc.clone()
+        } else {
+            format!("{}#{}", self.desc, self.local)
+        };
         (self.kind, self.owner.clone(), self.name.clone(), desc)
     }
 }
@@ -93,9 +97,14 @@ pub struct NameMap {
 impl NameMap {
     pub fn load(path: &std::path::Path) -> Result<Self, String> {
         let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let m: NameMap = serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+        let m: NameMap =
+            serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
         if m.version > MAP_VERSION {
-            return Err(format!("{}: map version {} is newer than this tool", path.display(), m.version));
+            return Err(format!(
+                "{}: map version {} is newer than this tool",
+                path.display(),
+                m.version
+            ));
         }
         Ok(m)
     }
@@ -121,27 +130,126 @@ impl NameMap {
 // ── identifier rules ─────────────────────────────────────────────────────────
 
 const JAVA_RESERVED: &[&str] = &[
-    "abstract", "assert", "boolean", "break", "byte", "case", "catch", "char", "class", "const",
-    "continue", "default", "do", "double", "else", "enum", "extends", "final", "finally", "float",
-    "for", "goto", "if", "implements", "import", "instanceof", "int", "interface", "long", "native",
-    "new", "package", "private", "protected", "public", "return", "short", "static", "strictfp",
-    "super", "switch", "synchronized", "this", "throw", "throws", "transient", "try", "void",
-    "volatile", "while", "true", "false", "null", "var", "yield", "record", "sealed", "permits",
-    "non-sealed", "_",
+    "abstract",
+    "assert",
+    "boolean",
+    "break",
+    "byte",
+    "case",
+    "catch",
+    "char",
+    "class",
+    "const",
+    "continue",
+    "default",
+    "do",
+    "double",
+    "else",
+    "enum",
+    "extends",
+    "final",
+    "finally",
+    "float",
+    "for",
+    "goto",
+    "if",
+    "implements",
+    "import",
+    "instanceof",
+    "int",
+    "interface",
+    "long",
+    "native",
+    "new",
+    "package",
+    "private",
+    "protected",
+    "public",
+    "return",
+    "short",
+    "static",
+    "strictfp",
+    "super",
+    "switch",
+    "synchronized",
+    "this",
+    "throw",
+    "throws",
+    "transient",
+    "try",
+    "void",
+    "volatile",
+    "while",
+    "true",
+    "false",
+    "null",
+    "var",
+    "yield",
+    "record",
+    "sealed",
+    "permits",
+    "non-sealed",
+    "_",
 ];
 
 /// `java.lang` simple names: a class named like one of these silently shadows the
 /// implicit import in its whole package.
 const JAVA_LANG: &[&str] = &[
-    "Object", "String", "Class", "System", "Math", "Thread", "Runnable", "Integer", "Long", "Short",
-    "Byte", "Character", "Boolean", "Float", "Double", "Number", "Void", "Exception", "Error",
-    "Throwable", "RuntimeException", "StringBuffer", "StringBuilder", "Runtime", "Comparable",
-    "Iterable", "CharSequence", "Cloneable", "AutoCloseable", "Override", "Deprecated", "Enum",
-    "Record", "Process", "Package", "ClassLoader", "SecurityManager", "Module", "Compiler",
-    "InterruptedException", "ArithmeticException", "ClassCastException", "NullPointerException",
-    "IllegalArgumentException", "IllegalStateException", "IndexOutOfBoundsException",
-    "ArrayIndexOutOfBoundsException", "OutOfMemoryError", "SuppressWarnings", "FunctionalInterface",
-    "SafeVarargs", "StackOverflowError", "VirtualMachineError", "ThreadGroup", "ThreadLocal",
+    "Object",
+    "String",
+    "Class",
+    "System",
+    "Math",
+    "Thread",
+    "Runnable",
+    "Integer",
+    "Long",
+    "Short",
+    "Byte",
+    "Character",
+    "Boolean",
+    "Float",
+    "Double",
+    "Number",
+    "Void",
+    "Exception",
+    "Error",
+    "Throwable",
+    "RuntimeException",
+    "StringBuffer",
+    "StringBuilder",
+    "Runtime",
+    "Comparable",
+    "Iterable",
+    "CharSequence",
+    "Cloneable",
+    "AutoCloseable",
+    "Override",
+    "Deprecated",
+    "Enum",
+    "Record",
+    "Process",
+    "Package",
+    "ClassLoader",
+    "SecurityManager",
+    "Module",
+    "Compiler",
+    "InterruptedException",
+    "ArithmeticException",
+    "ClassCastException",
+    "NullPointerException",
+    "IllegalArgumentException",
+    "IllegalStateException",
+    "IndexOutOfBoundsException",
+    "ArrayIndexOutOfBoundsException",
+    "OutOfMemoryError",
+    "SuppressWarnings",
+    "FunctionalInterface",
+    "SafeVarargs",
+    "StackOverflowError",
+    "VirtualMachineError",
+    "ThreadGroup",
+    "ThreadLocal",
 ];
 
 pub fn is_valid_identifier(s: &str) -> bool {
@@ -151,7 +259,8 @@ pub fn is_valid_identifier(s: &str) -> bool {
         return false;
     }
     s.len() <= 64
-        && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$')
+        && s.chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$')
         && !JAVA_RESERVED.contains(&s)
 }
 
@@ -161,9 +270,13 @@ pub fn looks_obfuscated(simple: &str) -> bool {
     if simple.is_empty() {
         return false;
     }
-    let short = simple.len() <= 3 && simple.chars().all(|c| c.is_ascii_alphanumeric()) && simple.chars().next().unwrap().is_ascii_alphabetic();
+    let short = simple.len() <= 3
+        && simple.chars().all(|c| c.is_ascii_alphanumeric())
+        && simple.chars().next().unwrap().is_ascii_alphabetic();
     let tagged = match simple.rsplit_once('_') {
-        Some((head, tag)) => tag.len() == 8 && tag.chars().all(|c| c.is_ascii_hexdigit()) && looks_obfuscated(head),
+        Some((head, tag)) => {
+            tag.len() == 8 && tag.chars().all(|c| c.is_ascii_hexdigit()) && looks_obfuscated(head)
+        }
         None => false,
     };
     short || tagged
@@ -196,7 +309,11 @@ pub struct ExternalModel {
 }
 
 fn m(name: &str, desc: &str) -> Member {
-    Member { access: 0x0001, name: name.into(), desc: desc.into() }
+    Member {
+        access: 0x0001,
+        name: name.into(),
+        desc: desc.into(),
+    }
 }
 
 impl ExternalModel {
@@ -260,7 +377,11 @@ pub struct World<'a> {
 }
 
 impl<'a> World<'a> {
-    pub fn new(classes: &'a BTreeMap<String, ClassInfo>, ext: &'a ExternalModel, manifest: &[String]) -> Self {
+    pub fn new(
+        classes: &'a BTreeMap<String, ClassInfo>,
+        ext: &'a ExternalModel,
+        manifest: &[String],
+    ) -> Self {
         let mut locked_classes = BTreeMap::new();
         for c in manifest {
             if classes.contains_key(c) {
@@ -271,13 +392,21 @@ impl<'a> World<'a> {
         // reflection API — i.e. in classes that reference java/lang/Class
         // (Class.forName, newInstance).  Everywhere else a one-letter literal such as
         // "a" is just text and must not freeze class `a`.
-        for ci in classes.values().filter(|ci| ci.class_refs.iter().any(|r| r == "java/lang/Class")) {
+        for ci in classes
+            .values()
+            .filter(|ci| ci.class_refs.iter().any(|r| r == "java/lang/Class"))
+        {
             for s in &ci.strings {
                 let slashed = s.replace('.', "/");
-                if classes.contains_key(&slashed) && slashed.contains(|c: char| c.is_ascii_alphabetic()) {
-                    locked_classes
-                        .entry(slashed)
-                        .or_insert_with(|| format!("its name appears as a string constant in {} (reflection)", ci.name));
+                if classes.contains_key(&slashed)
+                    && slashed.contains(|c: char| c.is_ascii_alphabetic())
+                {
+                    locked_classes.entry(slashed).or_insert_with(|| {
+                        format!(
+                            "its name appears as a string constant in {} (reflection)",
+                            ci.name
+                        )
+                    });
                 }
             }
         }
@@ -287,14 +416,23 @@ impl<'a> World<'a> {
                 descendants.entry(a).or_default().insert(c.clone());
             }
         }
-        World { classes, ext, locked_classes, descendants }
+        World {
+            classes,
+            ext,
+            locked_classes,
+            descendants,
+        }
     }
 
     fn info(&self, n: &str) -> Option<&ClassInfo> {
         self.classes.get(n).or_else(|| self.ext.known.get(n))
     }
 
-    fn ancestors_of(classes: &BTreeMap<String, ClassInfo>, ext: &ExternalModel, c: &str) -> Vec<String> {
+    fn ancestors_of(
+        classes: &BTreeMap<String, ClassInfo>,
+        ext: &ExternalModel,
+        c: &str,
+    ) -> Vec<String> {
         let mut out: Vec<String> = Vec::new();
         let mut seen = BTreeSet::new();
         let mut work: Vec<String> = Vec::new();
@@ -354,7 +492,9 @@ impl<'a> World<'a> {
                 return Some(o);
             }
         }
-        ci.super_name.as_deref().and_then(|s| self.resolve_field(s, name))
+        ci.super_name
+            .as_deref()
+            .and_then(|s| self.resolve_field(s, name))
     }
 }
 
@@ -414,7 +554,10 @@ pub struct Plan {
 
 impl Plan {
     pub fn is_empty(&self) -> bool {
-        self.classes.is_empty() && self.methods.is_empty() && self.fields.is_empty() && self.locals.is_empty()
+        self.classes.is_empty()
+            && self.methods.is_empty()
+            && self.fields.is_empty()
+            && self.locals.is_empty()
     }
 
     /// Tab-separated table for `NameApplier`:
@@ -447,20 +590,26 @@ pub fn plan(world: &World, input: &NameMap) -> Plan {
     let classes = world.classes;
 
     // 1) override groups + visibility --------------------------------------------
-    let mut g = Groups { parent: HashMap::new() };
+    let mut g = Groups {
+        parent: HashMap::new(),
+    };
     // visible[C][(name,desc)] = declarations reachable from C
     let mut visible: BTreeMap<String, BTreeMap<(String, String), Vec<MKey>>> = BTreeMap::new();
     let mut lock_reasons: Vec<(MKey, String)> = Vec::new();
     for (c, ci) in classes {
         let mut vis: BTreeMap<(String, String), Vec<MKey>> = BTreeMap::new();
         for mm in &ci.methods {
-            vis.entry((mm.name.clone(), mm.desc.clone())).or_default().push((c.clone(), mm.name.clone(), mm.desc.clone()));
+            vis.entry((mm.name.clone(), mm.desc.clone()))
+                .or_default()
+                .push((c.clone(), mm.name.clone(), mm.desc.clone()));
         }
         let opaque = world.opaque_ancestors(c);
         for a in world.ancestors(c).iter().filter(|a| world.in_jar(a)) {
             let Some(ai) = world.info(a) else { continue };
             for mm in ai.methods.iter().filter(|mm| inheritable(mm)) {
-                vis.entry((mm.name.clone(), mm.desc.clone())).or_default().push((a.clone(), mm.name.clone(), mm.desc.clone()));
+                vis.entry((mm.name.clone(), mm.desc.clone()))
+                    .or_default()
+                    .push((a.clone(), mm.name.clone(), mm.desc.clone()));
             }
         }
         // a signature visible from an external supertype locks every in-jar decl that
@@ -470,7 +619,10 @@ pub fn plan(world: &World, input: &NameMap) -> Plan {
                 for mm in ai.methods.iter().filter(|mm| inheritable(mm)) {
                     if let Some(decls) = vis.get(&(mm.name.clone(), mm.desc.clone())) {
                         for d in decls {
-                            lock_reasons.push((d.clone(), format!("overrides {}.{}{}", a, mm.name, mm.desc)));
+                            lock_reasons.push((
+                                d.clone(),
+                                format!("overrides {}.{}{}", a, mm.name, mm.desc),
+                            ));
                         }
                     }
                 }
@@ -492,16 +644,24 @@ pub fn plan(world: &World, input: &NameMap) -> Plan {
             }
             if !opaque.is_empty() {
                 for k in &inh {
-                    let mm = world.info(&k.0).and_then(|i| i.methods.iter().find(|mm| mm.name == k.1 && mm.desc == k.2));
+                    let mm = world
+                        .info(&k.0)
+                        .and_then(|i| i.methods.iter().find(|mm| mm.name == k.1 && mm.desc == k.2));
                     if mm.map(|mm| !mm.is_static()).unwrap_or(false) {
-                        lock_reasons.push(((*k).clone(), format!("class {c} has an unknown external supertype {}", opaque[0])));
+                        lock_reasons.push((
+                            (*k).clone(),
+                            format!("class {c} has an unknown external supertype {}", opaque[0]),
+                        ));
                     }
                 }
             }
         }
         visible.insert(c.clone(), vis);
     }
-    let mut locks = Locks { groups: BTreeMap::new(), fields: BTreeMap::new() };
+    let mut locks = Locks {
+        groups: BTreeMap::new(),
+        fields: BTreeMap::new(),
+    };
     for (k, why) in lock_reasons {
         let r = g.find(&k);
         locks.groups.entry(r).or_insert(why);
@@ -510,7 +670,9 @@ pub fn plan(world: &World, input: &NameMap) -> Plan {
         for mm in &ci.methods {
             if mm.name == "<init>" || mm.name == "<clinit>" {
                 let r = g.find(&(c.clone(), mm.name.clone(), mm.desc.clone()));
-                locks.groups.insert(r, "constructor / static initialiser".into());
+                locks
+                    .groups
+                    .insert(r, "constructor / static initialiser".into());
             }
             if mm.name == "main" && mm.desc == "([Ljava/lang/String;)V" && mm.is_static() {
                 let r = g.find(&(c.clone(), mm.name.clone(), mm.desc.clone()));
@@ -520,7 +682,10 @@ pub fn plan(world: &World, input: &NameMap) -> Plan {
         let opaque = world.opaque_ancestors(c);
         if !opaque.is_empty() {
             for f in ci.fields.iter().filter(|f| !f.is_private()) {
-                locks.fields.insert((c.clone(), f.name.clone()), format!("class {c} has an unknown external supertype {}", opaque[0]));
+                locks.fields.insert(
+                    (c.clone(), f.name.clone()),
+                    format!("class {c} has an unknown external supertype {}", opaque[0]),
+                );
             }
         }
     }
@@ -548,7 +713,12 @@ pub fn plan(world: &World, input: &NameMap) -> Plan {
                 ext_simple.insert(simple_name(r).to_string());
             }
         }
-        for d in ci.fields.iter().map(|f| &f.desc).chain(ci.methods.iter().map(|m| &m.desc)) {
+        for d in ci
+            .fields
+            .iter()
+            .map(|f| &f.desc)
+            .chain(ci.methods.iter().map(|m| &m.desc))
+        {
             for t in desc_class_names(d) {
                 if !world.in_jar(&t) {
                     ext_simple.insert(simple_name(&t).to_string());
@@ -581,7 +751,8 @@ pub fn plan(world: &World, input: &NameMap) -> Plan {
     let mut applied = 0;
     let mut rejected = 0;
     let mut seen_keys: BTreeSet<(Kind, String, String, String)> = BTreeSet::new();
-    let mut local_new: BTreeMap<(String, String, String), BTreeMap<String, String>> = BTreeMap::new();
+    let mut local_new: BTreeMap<(String, String, String), BTreeMap<String, String>> =
+        BTreeMap::new();
     for idx in order {
         let e = out_map.entries[idx].clone();
         let status = if !seen_keys.insert(e.key()) {
@@ -590,8 +761,23 @@ pub fn plan(world: &World, input: &NameMap) -> Plan {
             match e.kind {
                 Kind::Class => decide_class(world, &e, &mut class_new, &ext_simple),
                 Kind::Method => decide_method(world, &e, &mut g, &members, &locks, &mut group_new),
-                Kind::Field => decide_field(world, &e, &locks, &class_new, &mut field_new, &ext_simple, &packages_top),
-                Kind::Local => decide_local(world, &e, &class_new, &field_new, &ext_simple, &mut local_new),
+                Kind::Field => decide_field(
+                    world,
+                    &e,
+                    &locks,
+                    &class_new,
+                    &mut field_new,
+                    &ext_simple,
+                    &packages_top,
+                ),
+                Kind::Local => decide_local(
+                    world,
+                    &e,
+                    &class_new,
+                    &field_new,
+                    &ext_simple,
+                    &mut local_new,
+                ),
             }
         };
         out_map.entries[idx].status = match status {
@@ -607,10 +793,16 @@ pub fn plan(world: &World, input: &NameMap) -> Plan {
     }
 
     // 3) expand into the owner-qualified remapping table -------------------------
-    let mut plan = Plan { map: out_map, applied, rejected, ..Default::default() };
+    let mut plan = Plan {
+        map: out_map,
+        applied,
+        rejected,
+        ..Default::default()
+    };
     for ((o, m, d), by_name) in local_new {
         for (name, label) in by_name {
-            plan.locals.insert((o.clone(), m.clone(), d.clone(), label), name);
+            plan.locals
+                .insert((o.clone(), m.clone(), d.clone(), label), name);
         }
     }
     for c in classes.keys() {
@@ -624,7 +816,8 @@ pub fn plan(world: &World, input: &NameMap) -> Plan {
             for d in decls {
                 let r = g.find(d);
                 if let Some(n) = group_new.get(&r) {
-                    plan.methods.insert((c.clone(), name.clone(), desc.clone()), n.clone());
+                    plan.methods
+                        .insert((c.clone(), name.clone(), desc.clone()), n.clone());
                     break;
                 }
             }
@@ -673,7 +866,10 @@ pub fn final_class_name(world: &World, c: &str, class_new: &BTreeMap<String, Str
 }
 
 /// Try `want`, then `want2` … `want9`, accepting the first candidate `ok` allows.
-fn with_suffix(want: &str, mut ok: impl FnMut(&str) -> Result<(), String>) -> Result<String, String> {
+fn with_suffix(
+    want: &str,
+    mut ok: impl FnMut(&str) -> Result<(), String>,
+) -> Result<String, String> {
     let first = ok(want);
     if first.is_ok() {
         return Ok(want.to_string());
@@ -713,13 +909,25 @@ fn decide_class(
     if e.new == simple_name(&e.owner) {
         return Err("same as the current name".into());
     }
-    let nested = e.owner.rsplit_once('$').map(|(o, _)| world.in_jar(o)).unwrap_or(false);
-    if nested && e.owner.rsplit('$').next().map(|s| s.chars().all(|c| c.is_ascii_digit())).unwrap_or(false) {
+    let nested = e
+        .owner
+        .rsplit_once('$')
+        .map(|(o, _)| world.in_jar(o))
+        .unwrap_or(false);
+    if nested
+        && e.owner
+            .rsplit('$')
+            .next()
+            .map(|s| s.chars().all(|c| c.is_ascii_digit()))
+            .unwrap_or(false)
+    {
         return Err("anonymous class — its name is a number by definition".into());
     }
     let got = with_suffix(&e.new, |cand| {
         if ext_simple.contains(cand) {
-            return Err(format!("`{cand}` would shadow a java.lang / platform type of that name"));
+            return Err(format!(
+                "`{cand}` would shadow a java.lang / platform type of that name"
+            ));
         }
         // siblings: classes whose final name lives in the same scope
         let mut trial = class_new.clone();
@@ -738,7 +946,12 @@ fn decide_class(
             }
         }
         // a top-level class must not take a name equal to a package segment it sits next to
-        if !nested && world.classes.keys().any(|o| package_of(o).eq_ignore_ascii_case(&mine)) {
+        if !nested
+            && world
+                .classes
+                .keys()
+                .any(|o| package_of(o).eq_ignore_ascii_case(&mine))
+        {
             return Err(format!("`{cand}` collides with a package of the same name"));
         }
         Ok(())
@@ -758,8 +971,15 @@ fn decide_method(
     let Some(ci) = world.classes.get(&e.owner) else {
         return Err(format!("class {} is not in the jar", e.owner));
     };
-    if !ci.methods.iter().any(|mm| mm.name == e.name && mm.desc == e.desc) {
-        return Err(format!("{}.{}{} is not declared there", e.owner, e.name, e.desc));
+    if !ci
+        .methods
+        .iter()
+        .any(|mm| mm.name == e.name && mm.desc == e.desc)
+    {
+        return Err(format!(
+            "{}.{}{} is not declared there",
+            e.owner, e.name, e.desc
+        ));
     }
     if !is_valid_identifier(&e.new) {
         return Err(format!("`{}` is not a valid Java method name", e.new));
@@ -796,10 +1016,21 @@ fn decide_method(
                 if world.in_jar(c) && g.find(&k) == root {
                     continue;
                 }
-                let n = if world.in_jar(c) { cur_name(g, group_new, &k) } else { mm.name.clone() };
+                let n = if world.in_jar(c) {
+                    cur_name(g, group_new, &k)
+                } else {
+                    mm.name.clone()
+                };
                 if n == cand {
-                    let what = if world.in_jar(c) { "collide with" } else { "accidentally override" };
-                    return Err(format!("`{cand}{params}` would {what} {c}.{}{}", mm.name, mm.desc));
+                    let what = if world.in_jar(c) {
+                        "collide with"
+                    } else {
+                        "accidentally override"
+                    };
+                    return Err(format!(
+                        "`{cand}{params}` would {what} {c}.{}{}",
+                        mm.name, mm.desc
+                    ));
                 }
             }
         }
@@ -808,7 +1039,11 @@ fn decide_method(
     let got = with_suffix(&e.new, &mut clash_check)?;
     group_new.insert(root, got.clone());
     let mut st = applied_status(&e.new, &got);
-    let others: Vec<String> = group.iter().filter(|k| k.0 != e.owner).map(|k| k.0.clone()).collect();
+    let others: Vec<String> = group
+        .iter()
+        .filter(|k| k.0 != e.owner)
+        .map(|k| k.0.clone())
+        .collect();
     if !others.is_empty() {
         st.push_str(&format!("; also in {}", others.join(", ")));
     }
@@ -839,8 +1074,11 @@ fn decide_field(
     if let Some(why) = locks.fields.get(&(e.owner.clone(), e.name.clone())) {
         return Err(format!("locked — {why}"));
     }
-    let class_simple: BTreeSet<String> =
-        world.classes.keys().map(|c| simple_name(&final_class_name(world, c, class_new)).to_string()).collect();
+    let class_simple: BTreeSet<String> = world
+        .classes
+        .keys()
+        .map(|c| simple_name(&final_class_name(world, c, class_new)).to_string())
+        .collect();
     let family = world.family(&e.owner);
     let got = with_suffix(&e.new, |cand| {
         if class_simple.contains(cand) || ext_simple.contains(cand) {
@@ -855,7 +1093,10 @@ fn decide_field(
                 if c == &e.owner && f.name == e.name {
                     continue;
                 }
-                let cur = field_new.get(&(c.clone(), f.name.clone())).cloned().unwrap_or_else(|| f.name.clone());
+                let cur = field_new
+                    .get(&(c.clone(), f.name.clone()))
+                    .cloned()
+                    .unwrap_or_else(|| f.name.clone());
                 if cur == cand {
                     return Err(format!("`{cand}` collides with field {c}.{}", f.name));
                 }
@@ -871,7 +1112,11 @@ fn decide_field(
 /// Field names a local of class `c` could shadow in source: its own and inherited
 /// fields (in-jar under their final names, external as they are) and those of the
 /// classes it is nested in.
-fn visible_field_names(world: &World, c: &str, field_new: &BTreeMap<(String, String), String>) -> BTreeSet<String> {
+fn visible_field_names(
+    world: &World,
+    c: &str,
+    field_new: &BTreeMap<(String, String), String>,
+) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     let mut scope = vec![c.to_string()];
     let mut cur = c.to_string();
@@ -888,7 +1133,12 @@ fn visible_field_names(world: &World, c: &str, field_new: &BTreeMap<(String, Str
         for x in chain {
             if let Some(ci) = world.info(&x) {
                 for f in &ci.fields {
-                    out.insert(field_new.get(&(x.clone(), f.name.clone())).cloned().unwrap_or_else(|| f.name.clone()));
+                    out.insert(
+                        field_new
+                            .get(&(x.clone(), f.name.clone()))
+                            .cloned()
+                            .unwrap_or_else(|| f.name.clone()),
+                    );
                 }
             }
         }
@@ -907,8 +1157,15 @@ fn decide_local(
     let Some(ci) = world.classes.get(&e.owner) else {
         return Err(format!("class {} is not in the jar", e.owner));
     };
-    let Some(mm) = ci.methods.iter().find(|m| m.name == e.name && m.desc == e.desc) else {
-        return Err(format!("method {}.{}{} is not in the jar", e.owner, e.name, e.desc));
+    let Some(mm) = ci
+        .methods
+        .iter()
+        .find(|m| m.name == e.name && m.desc == e.desc)
+    else {
+        return Err(format!(
+            "method {}.{}{} is not in the jar",
+            e.owner, e.name, e.desc
+        ));
     };
     if !super::mapfile::is_label(&e.local) || (e.local == "v0" && !mm.is_static()) {
         return Err(format!("`{}` is not a local label", e.local));
@@ -924,11 +1181,17 @@ fn decide_local(
     if visible_field_names(world, &e.owner, field_new).contains(&e.new) {
         return Err(format!("`{}` would shadow a field of {}", e.new, e.owner));
     }
-    let class_simple: BTreeSet<String> = world.classes.keys().map(|c| simple_name(&final_class_name(world, c, class_new)).to_string()).collect();
+    let class_simple: BTreeSet<String> = world
+        .classes
+        .keys()
+        .map(|c| simple_name(&final_class_name(world, c, class_new)).to_string())
+        .collect();
     if class_simple.contains(&e.new) || ext_simple.contains(&e.new) {
         return Err(format!("`{}` is a class name", e.new));
     }
-    let slot = local_new.entry((e.owner.clone(), e.name.clone(), e.desc.clone())).or_default();
+    let slot = local_new
+        .entry((e.owner.clone(), e.name.clone(), e.desc.clone()))
+        .or_default();
     let got = with_suffix(&e.new, |cand| match slot.get(cand) {
         Some(l) if l != &e.local => Err(format!("`{cand}` already names {l} in this method")),
         _ => Ok(()),
@@ -984,8 +1247,14 @@ fn java_type(desc: &str, map: &dyn Fn(&str) -> String) -> (String, usize) {
 /// ProGuard `mapping.txt` (deobfuscated -> obfuscated), readable by jadx
 /// (`--mappings-path`), Recaf and ProGuard retrace.
 pub fn proguard_mapping(world: &World, plan: &Plan) -> String {
-    let fin = |c: &str| plan.classes.get(c).cloned().unwrap_or_else(|| c.to_string());
-    let mut s = String::from("# generated by arlecchino ai-rename: new name -> name in the input jar\n");
+    let fin = |c: &str| {
+        plan.classes
+            .get(c)
+            .cloned()
+            .unwrap_or_else(|| c.to_string())
+    };
+    let mut s =
+        String::from("# generated by arlecchino ai-rename: new name -> name in the input jar\n");
     for (c, ci) in world.classes {
         let mut lines = Vec::new();
         for f in &ci.fields {
@@ -997,7 +1266,10 @@ pub fn proguard_mapping(world: &World, plan: &Plan) -> String {
             }
         }
         for mm in &ci.methods {
-            if let Some(n) = plan.methods.get(&(c.clone(), mm.name.clone(), mm.desc.clone())) {
+            if let Some(n) = plan
+                .methods
+                .get(&(c.clone(), mm.name.clone(), mm.desc.clone()))
+            {
                 let inner = &mm.desc[1..mm.desc.find(')').unwrap_or(1)];
                 let mut args = Vec::new();
                 let mut i = 0;
@@ -1006,12 +1278,19 @@ pub fn proguard_mapping(world: &World, plan: &Plan) -> String {
                     args.push(t);
                     i += k;
                 }
-                let (ret, _) = java_type(&mm.desc[mm.desc.find(')').map(|x| x + 1).unwrap_or(0)..], &fin);
+                let (ret, _) = java_type(
+                    &mm.desc[mm.desc.find(')').map(|x| x + 1).unwrap_or(0)..],
+                    &fin,
+                );
                 lines.push(format!("    {ret} {n}({}) -> {}", args.join(","), mm.name));
             }
         }
         if plan.classes.contains_key(c) || !lines.is_empty() {
-            s.push_str(&format!("{} -> {}:\n", fin(c).replace('/', "."), c.replace('/', ".")));
+            s.push_str(&format!(
+                "{} -> {}:\n",
+                fin(c).replace('/', "."),
+                c.replace('/', ".")
+            ));
             for l in lines {
                 s.push_str(&l);
                 s.push('\n');

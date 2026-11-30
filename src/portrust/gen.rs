@@ -33,17 +33,26 @@ fn b(v: &J, k: &str) -> bool {
     v.get(k).and_then(|x| x.as_bool()).unwrap_or(false)
 }
 fn arr<'a>(v: &'a J, k: &str) -> &'a [J] {
-    v.get(k).and_then(|x| x.as_array()).map(|a| a.as_slice()).unwrap_or(&[])
+    v.get(k)
+        .and_then(|x| x.as_array())
+        .map(|a| a.as_slice())
+        .unwrap_or(&[])
 }
 fn int(v: &J, k: &str) -> i64 {
     v.get(k).and_then(|x| x.as_i64()).unwrap_or(0)
 }
 fn strings(v: &J, k: &str) -> Vec<String> {
-    arr(v, k).iter().map(|x| x.as_str().unwrap_or("").to_string()).collect()
+    arr(v, k)
+        .iter()
+        .map(|x| x.as_str().unwrap_or("").to_string())
+        .collect()
 }
 
 fn is_prim(t: &str) -> bool {
-    matches!(t, "int" | "byte" | "short" | "char" | "boolean" | "long" | "float" | "double")
+    matches!(
+        t,
+        "int" | "byte" | "short" | "char" | "boolean" | "long" | "float" | "double"
+    )
 }
 fn is_ref(t: &str) -> bool {
     !is_prim(t) && t != "void"
@@ -90,7 +99,11 @@ impl ApiTable {
                 continue;
             }
             let mut p = l.splitn(3, '\t');
-            let (k0, k1, k2) = (p.next().unwrap_or(""), p.next().unwrap_or(""), p.next().unwrap_or(""));
+            let (k0, k1, k2) = (
+                p.next().unwrap_or(""),
+                p.next().unwrap_or(""),
+                p.next().unwrap_or(""),
+            );
             if k0 == "type" {
                 t.types.insert(k1.to_string(), k2.to_string());
             } else {
@@ -205,7 +218,10 @@ impl Ctx {
         }
     }
     fn local(&self, java: &str) -> String {
-        self.locals.get(java).cloned().unwrap_or_else(|| names::legal(&names::value_base(java)))
+        self.locals
+            .get(java)
+            .cloned()
+            .unwrap_or_else(|| names::legal(&names::value_base(java)))
     }
 }
 
@@ -218,16 +234,48 @@ struct Gen<'a> {
 
 const CALLBACKS: &[(&str, &str, &str)] = &[
     ("run", "()void", "fn run(&self) { {m}(&self.0) }"),
-    ("paint", "(javax.microedition.lcdui.Graphics)void", "fn paint(&self, g: jrt::api::Graphics) { {m}(&self.0, g) }"),
-    ("keyPressed", "(int)void", "fn key_pressed(&self, k: i32) { {m}(&self.0, k) }"),
-    ("keyReleased", "(int)void", "fn key_released(&self, k: i32) { {m}(&self.0, k) }"),
-    ("keyRepeated", "(int)void", "fn key_repeated(&self, k: i32) { {m}(&self.0, k) }"),
-    ("showNotify", "()void", "fn show_notify(&self) { {m}(&self.0) }"),
-    ("hideNotify", "()void", "fn hide_notify(&self) { {m}(&self.0) }"),
-    ("sizeChanged", "(int,int)void", "fn size_changed(&self, w: i32, h: i32) { {m}(&self.0, w, h) }"),
+    (
+        "paint",
+        "(javax.microedition.lcdui.Graphics)void",
+        "fn paint(&self, g: jrt::api::Graphics) { {m}(&self.0, g) }",
+    ),
+    (
+        "keyPressed",
+        "(int)void",
+        "fn key_pressed(&self, k: i32) { {m}(&self.0, k) }",
+    ),
+    (
+        "keyReleased",
+        "(int)void",
+        "fn key_released(&self, k: i32) { {m}(&self.0, k) }",
+    ),
+    (
+        "keyRepeated",
+        "(int)void",
+        "fn key_repeated(&self, k: i32) { {m}(&self.0, k) }",
+    ),
+    (
+        "showNotify",
+        "()void",
+        "fn show_notify(&self) { {m}(&self.0) }",
+    ),
+    (
+        "hideNotify",
+        "()void",
+        "fn hide_notify(&self) { {m}(&self.0) }",
+    ),
+    (
+        "sizeChanged",
+        "(int,int)void",
+        "fn size_changed(&self, w: i32, h: i32) { {m}(&self.0, w, h) }",
+    ),
     ("startApp", "()void", "fn start_app(&self) { {m}(&self.0) }"),
     ("pauseApp", "()void", "fn pause_app(&self) { {m}(&self.0) }"),
-    ("destroyApp", "(boolean)void", "fn destroy_app(&self, u: bool) { {m}(&self.0, u) }"),
+    (
+        "destroyApp",
+        "(boolean)void",
+        "fn destroy_app(&self, u: bool) { {m}(&self.0, u) }",
+    ),
 ];
 
 /// Platform types a user object may be handed to (it then travels as a `jrt::Peer`).
@@ -266,7 +314,11 @@ impl Gen<'_> {
         if let Some(r) = self.api.types.get(t) {
             return r.clone();
         }
-        *self.stats.api_missing.entry(format!("type {t}")).or_default() += 1;
+        *self
+            .stats
+            .api_missing
+            .entry(format!("type {t}"))
+            .or_default() += 1;
         "jrt::Unknown".into()
     }
 
@@ -310,7 +362,9 @@ impl Gen<'_> {
             let mut c = ci.sup.clone();
             while let Some(p) = self.classes.get(&c) {
                 if p.flat == owner {
-                    return ci.methods.contains_key(&(name.to_string(), desc.to_string()));
+                    return ci
+                        .methods
+                        .contains_key(&(name.to_string(), desc.to_string()));
                 }
                 c = p.sup.clone();
             }
@@ -353,7 +407,9 @@ impl Gen<'_> {
             "char" => {
                 let v = int(e, "v");
                 match char::from_u32(v as u32) {
-                    Some(c) if (' '..='~').contains(&c) && c != '\'' && c != '\\' => format!("('{c}' as u16)"),
+                    Some(c) if (' '..='~').contains(&c) && c != '\'' && c != '\\' => {
+                        format!("('{c}' as u16)")
+                    }
                     _ => format!("{v}u16"),
                 }
             }
@@ -403,7 +459,8 @@ impl Gen<'_> {
     fn expr(&mut self, e: &J, cx: &mut Ctx) -> String {
         let code = self.expr0(e, cx);
         let t = s(e, "t");
-        if code.starts_with("jrt::todo_ai!(\"") && !t.is_empty() && t != "void" && t != "<nulltype>" {
+        if code.starts_with("jrt::todo_ai!(\"") && !t.is_empty() && t != "void" && t != "<nulltype>"
+        {
             let rt = self.rty(t);
             return code.replacen("jrt::todo_ai!(", &format!("jrt::todo_ai!({rt}; "), 1);
         }
@@ -429,7 +486,11 @@ impl Gen<'_> {
                 None => format!("jrt::get!(this, {f})"),
             }
         } else {
-            let why = if target.is_some() { "platform instance field" } else { "inherited platform field" };
+            let why = if target.is_some() {
+                "platform instance field"
+            } else {
+                "inherited platform field"
+            };
             self.todo(cx, why, s(e, "src"), 0)
         }
     }
@@ -590,7 +651,12 @@ impl Gen<'_> {
             if let Some((_, m)) = self.find_method(&owner, "<init>", &desc) {
                 let mut all = vec!["this".to_string()];
                 all.extend(args);
-                return format!("crate::{}::{}({})", self.module(&owner), m.construct, all.join(", "));
+                return format!(
+                    "crate::{}::{}({})",
+                    self.module(&owner),
+                    m.construct,
+                    all.join(", ")
+                );
             }
         }
         if self.classes.contains_key(&owner) {
@@ -646,7 +712,12 @@ impl Gen<'_> {
             let Some((_, m)) = self.find_method(&class, "<init>", &desc) else {
                 return self.todo(cx, "unresolved constructor", s(e, "src"), 0);
             };
-            return format!("crate::{}::{}({})", self.module(&class), m.rname, args.join(", "));
+            return format!(
+                "crate::{}::{}({})",
+                self.module(&class),
+                m.rname,
+                args.join(", ")
+            );
         }
         let key = format!("{class}.<init>{desc}");
         let Some(tpl) = self.api.calls.get(&key).cloned() else {
@@ -674,7 +745,9 @@ impl Gen<'_> {
                 format!("jrt::Piece::S(jrt::exc_string(&{c}))")
             }
             "java.lang.Object" => "jrt::Piece::S(jrt::JStr::lit(\"<object>\"))".to_string(),
-            "java.lang.StringBuffer" => format!("jrt::Piece::S(jrt::api::string_buffer::to_string(&{c}))"),
+            "java.lang.StringBuffer" => {
+                format!("jrt::Piece::S(jrt::api::string_buffer::to_string(&{c}))")
+            }
             _ => self.todo(cx, &format!("string concat of {t}"), s(e, "src"), 0),
         };
         out.push(p);
@@ -763,9 +836,18 @@ impl Gen<'_> {
                     if lv.pre.is_empty() && lv.simple {
                         return (lv.write)(&calc(&lv.read));
                     }
-                    return format!("{{ {} let __old = {}; {}; }}", lv.pre.join(" "), lv.read, (lv.write)(&calc("__old")));
+                    return format!(
+                        "{{ {} let __old = {}; {}; }}",
+                        lv.pre.join(" "),
+                        lv.read,
+                        (lv.write)(&calc("__old"))
+                    );
                 }
-                let result = if op.starts_with("PRE") { "__new" } else { "__old" };
+                let result = if op.starts_with("PRE") {
+                    "__new"
+                } else {
+                    "__old"
+                };
                 format!(
                     "{{ {} let __old = {}; let __new = {}; {}; {result} }}",
                     lv.pre.join(" "),
@@ -780,7 +862,9 @@ impl Gen<'_> {
                 let c = self.expr(inner, cx);
                 let c = conv(c, s(inner, "t"), if ot.is_empty() { &t } else { &ot });
                 match op {
-                    "NEG" if t == "int" || t == "long" => format!("{}.wrapping_neg()", typed_lit(c, t == "long")),
+                    "NEG" if t == "int" || t == "long" => {
+                        format!("{}.wrapping_neg()", typed_lit(c, t == "long"))
+                    }
                     "NEG" => format!("(-{c})"),
                     "POS" => c,
                     "NOT" | "COMPL" => format!("(!{c})"),
@@ -799,7 +883,12 @@ impl Gen<'_> {
             ("ident", "local") => {
                 let n = cx.local(&name);
                 let n2 = n.clone();
-                Some(LValue { pre: vec![], read: format!("{n}{clone}"), write: Box::new(move |v| format!("{n2} = {v}")), simple: true })
+                Some(LValue {
+                    pre: vec![],
+                    read: format!("{n}{clone}"),
+                    write: Box::new(move |v| format!("{n2} = {v}")),
+                    simple: true,
+                })
             }
             ("ident", "field") | ("select", "field") => {
                 let owner = s(e, "owner").to_string();
@@ -809,7 +898,12 @@ impl Gen<'_> {
                 if b(e, "static") {
                     let p = self.static_field(&owner, &name);
                     let p2 = p.clone();
-                    return Some(LValue { pre: vec![], read: format!("{p}.val()"), write: Box::new(move |v| format!("{p2}.set({v})")), simple: true });
+                    return Some(LValue {
+                        pre: vec![],
+                        read: format!("{p}.val()"),
+                        write: Box::new(move |v| format!("{p2}.set({v})")),
+                        simple: true,
+                    });
                 }
                 let fname = self.field(&owner, &name);
                 let f2 = fname.clone();
@@ -883,14 +977,26 @@ impl Gen<'_> {
             let rc = self.expr(r, cx);
             self.arg(rc, s(r, "t"), &lt)
         };
-        let old = if compound { format!("let __old = {};", lv.read) } else { String::new() };
+        let old = if compound {
+            format!("let __old = {};", lv.read)
+        } else {
+            String::new()
+        };
         if stmt {
             if lv.pre.is_empty() && !compound {
                 return (lv.write)(&value);
             }
-            return format!("{{ {} {old} let __v = {value}; {}; }}", lv.pre.join(" "), (lv.write)("__v"));
+            return format!(
+                "{{ {} {old} let __v = {value}; {}; }}",
+                lv.pre.join(" "),
+                (lv.write)("__v")
+            );
         }
-        format!("{{ {} {old} let __v = {value}; {}; __v }}", lv.pre.join(" "), (lv.write)("__v.clone()"))
+        format!(
+            "{{ {} {old} let __v = {value}; {}; __v }}",
+            lv.pre.join(" "),
+            (lv.write)("__v.clone()")
+        )
     }
 
     // ------------------------------------------------------------ statements
@@ -922,7 +1028,10 @@ impl Gen<'_> {
         if let Some(fr) = cx.tries.last_mut() {
             if !fr.declared.contains(&target) {
                 fr.escapes.insert((if brk { 'b' } else { 'c' }, target));
-                return format!("return jrt::Flow::{}({target})", if brk { "Brk" } else { "Cont" });
+                return format!(
+                    "return jrt::Flow::{}({target})",
+                    if brk { "Brk" } else { "Cont" }
+                );
             }
         }
         jump_code(kind, brk, target)
@@ -971,7 +1080,11 @@ impl Gen<'_> {
                     }
                     None => "Default::default()".into(),
                 };
-                let _ = writeln!(out, "{pad}let mut {}: {rt} = {init};", cx.local(s(st, "name")));
+                let _ = writeln!(
+                    out,
+                    "{pad}let mut {}: {rt} = {init};",
+                    cx.local(s(st, "name"))
+                );
             }
             "expr" => {
                 let e = &st["e"];
@@ -1076,7 +1189,11 @@ impl Gen<'_> {
             "throw" => {
                 let e = &st["e"];
                 if s(e, "k") == "ident" && s(e, "sym") == "local" {
-                    let _ = writeln!(out, "{pad}jrt::rethrow({}.clone());", cx.local(s(e, "name")));
+                    let _ = writeln!(
+                        out,
+                        "{pad}jrt::rethrow({}.clone());",
+                        cx.local(s(e, "name"))
+                    );
                 } else if s(e, "k") == "new" {
                     let _ = writeln!(out, "{pad}jrt::throw_new({:?});", s(e, "class"));
                 } else {
@@ -1111,9 +1228,15 @@ impl Gen<'_> {
         let selc = conv(selc, &selt, "int");
         let cases = arr(st, "cases");
         // does any non-last case fall through?
-        let falls = cases.iter().enumerate().any(|(i, c)| i + 1 < cases.len() && !ends_abruptly(arr(c, "stmts")));
+        let falls = cases
+            .iter()
+            .enumerate()
+            .any(|(i, c)| i + 1 < cases.len() && !ends_abruptly(arr(c, "stmts")));
         let labels_of = |g: &mut Self, cx: &mut Ctx, c: &J| -> Vec<String> {
-            arr(c, "labels").iter().map(|l| pat(&g.expr(l, cx))).collect()
+            arr(c, "labels")
+                .iter()
+                .map(|l| pat(&g.expr(l, cx)))
+                .collect()
         };
         let _ = writeln!(out, "{pad}'s{idn}: {{");
         if !falls {
@@ -1147,7 +1270,11 @@ impl Gen<'_> {
                 per_case.push(l);
             }
             let _ = writeln!(out, "{pad}    let __sel = {selc};");
-            let any = if all_labels.is_empty() { "_".to_string() } else { all_labels.join(" | ") };
+            let any = if all_labels.is_empty() {
+                "_".to_string()
+            } else {
+                all_labels.join(" | ")
+            };
             let _ = writeln!(out, "{pad}    let __hit = matches!(__sel, {any});");
             let _ = writeln!(out, "{pad}    let mut __ft = false;");
             for (c, l) in cases.iter().zip(per_case) {
@@ -1180,8 +1307,14 @@ impl Gen<'_> {
         for c in arr(st, "catches") {
             self.collect_kinds(&c["body"], &mut declared);
         }
-        cx.tries.push(TryFrame { declared: declared.keys().copied().collect(), escapes: BTreeSet::new() });
-        let _ = writeln!(out, "{pad}let __flow: jrt::Flow<{ret_rt}> = match jrt::catch(|| -> jrt::Flow<{ret_rt}> {{");
+        cx.tries.push(TryFrame {
+            declared: declared.keys().copied().collect(),
+            escapes: BTreeSet::new(),
+        });
+        let _ = writeln!(
+            out,
+            "{pad}let __flow: jrt::Flow<{ret_rt}> = match jrt::catch(|| -> jrt::Flow<{ret_rt}> {{"
+        );
         self.body_of(&st["body"], cx, out, ind + 1);
         let _ = writeln!(out, "{pad}    #[allow(unreachable_code)] jrt::Flow::Normal");
         let _ = writeln!(out, "{pad}}}) {{");
@@ -1189,10 +1322,19 @@ impl Gen<'_> {
         for c in arr(st, "catches") {
             let ct = s(c, "t").to_string();
             let name = cx.local(s(c, "name"));
-            let _ = writeln!(out, "{pad}    Err(__e) if __e.is_a({ct:?}) => (|| -> jrt::Flow<{ret_rt}> {{");
-            let _ = writeln!(out, "{pad}        #[allow(unused_variables)] let {name} = __e;");
+            let _ = writeln!(
+                out,
+                "{pad}    Err(__e) if __e.is_a({ct:?}) => (|| -> jrt::Flow<{ret_rt}> {{"
+            );
+            let _ = writeln!(
+                out,
+                "{pad}        #[allow(unused_variables)] let {name} = __e;"
+            );
             self.body_of(&c["body"], cx, out, ind + 2);
-            let _ = writeln!(out, "{pad}        #[allow(unreachable_code)] jrt::Flow::Normal");
+            let _ = writeln!(
+                out,
+                "{pad}        #[allow(unreachable_code)] jrt::Flow::Normal"
+            );
             let _ = writeln!(out, "{pad}    }})(),");
         }
         let _ = writeln!(out, "{pad}    Err(__e) => jrt::rethrow(__e),");
@@ -1207,14 +1349,24 @@ impl Gen<'_> {
         if cx.tries.is_empty() {
             let _ = writeln!(out, "{pad}    jrt::Flow::Ret(v) => return v,");
         } else {
-            let _ = writeln!(out, "{pad}    jrt::Flow::Ret(v) => return jrt::Flow::Ret(v),");
+            let _ = writeln!(
+                out,
+                "{pad}    jrt::Flow::Ret(v) => return jrt::Flow::Ret(v),"
+            );
         }
         for (kind, target) in &frame.escapes {
             let brk = *kind == 'b';
             let code = self.jump(cx, brk, *target, st);
-            let _ = writeln!(out, "{pad}    jrt::Flow::{}({target}) => {code},", if brk { "Brk" } else { "Cont" });
+            let _ = writeln!(
+                out,
+                "{pad}    jrt::Flow::{}({target}) => {code},",
+                if brk { "Brk" } else { "Cont" }
+            );
         }
-        let _ = writeln!(out, "{pad}    #[allow(unreachable_patterns)] _ => unreachable!(),");
+        let _ = writeln!(
+            out,
+            "{pad}    #[allow(unreachable_patterns)] _ => unreachable!(),"
+        );
         let _ = writeln!(out, "{pad}}}");
     }
 }
@@ -1296,7 +1448,10 @@ fn collect_locals(st: &J, out: &mut Vec<String>) {
 
 /// Rust names for the parameters and locals of one method.  `params` are
 /// `(java name, name from the map or "")`.
-fn local_names(params: &[(String, String)], body: Option<&J>) -> (Vec<String>, HashMap<String, String>) {
+fn local_names(
+    params: &[(String, String)],
+    body: Option<&J>,
+) -> (Vec<String>, HashMap<String, String>) {
     let mut scope = Scope::with_reserved(&["this"]);
     let mut map = HashMap::new();
     let mut pnames = Vec::new();
@@ -1321,7 +1476,10 @@ fn local_names(params: &[(String, String)], body: Option<&J>) -> (Vec<String>, H
 
 fn pat(l: &str) -> String {
     // literal patterns: strip the cast form of char literals
-    if let Some(x) = l.strip_prefix("('").and_then(|x| x.strip_suffix("' as u16)")) {
+    if let Some(x) = l
+        .strip_prefix("('")
+        .and_then(|x| x.strip_suffix("' as u16)"))
+    {
         return format!("{}", x.chars().next().map(|c| c as u32).unwrap_or(0));
     }
     let l = l.trim_end_matches("u16");
@@ -1386,7 +1544,10 @@ fn type_word(t: &str, classes: &HashMap<String, String>) -> String {
     if let Some(e) = t.strip_suffix("[]") {
         return format!("{}_arr", type_word(e, classes));
     }
-    let simple = classes.get(t).map(String::as_str).unwrap_or_else(|| names::simple_of(t));
+    let simple = classes
+        .get(t)
+        .map(String::as_str)
+        .unwrap_or_else(|| names::simple_of(t));
     names::snake_case(simple)
 }
 
@@ -1394,7 +1555,11 @@ fn overload_suffix(ptypes: &[String], classes: &HashMap<String, String>) -> Stri
     if ptypes.is_empty() {
         "noargs".to_string()
     } else {
-        ptypes.iter().map(|p| type_word(p, classes)).collect::<Vec<_>>().join("_")
+        ptypes
+            .iter()
+            .map(|p| type_word(p, classes))
+            .collect::<Vec<_>>()
+            .join("_")
     }
 }
 
@@ -1406,7 +1571,12 @@ fn build_classes(classes_j: &[J], map: &NameMap) -> HashMap<String, ClassInfo> {
         .iter()
         .map(|c| {
             let flat = s(c, "name");
-            (flat.to_string(), map.class(flat).unwrap_or(names::simple_of(flat)).to_string())
+            (
+                flat.to_string(),
+                map.class(flat)
+                    .unwrap_or(names::simple_of(flat))
+                    .to_string(),
+            )
         })
         .collect();
     let mut out = HashMap::new();
@@ -1423,16 +1593,34 @@ fn build_classes(classes_j: &[J], map: &NameMap) -> HashMap<String, ClassInfo> {
         let members = arr(c, "members");
         // constructors first: `new`/`construct` for the first, a typed suffix for overloads
         let mut first_ctor = true;
-        for m in members.iter().filter(|m| s(m, "k") == "method" && s(m, "name") == "<init>") {
-            let ptypes: Vec<String> = arr(m, "params").iter().map(|p| s(p, "t").to_string()).collect();
-            let suffix = if first_ctor { String::new() } else { format!("_{}", overload_suffix(&ptypes, &java_names)) };
+        for m in members
+            .iter()
+            .filter(|m| s(m, "k") == "method" && s(m, "name") == "<init>")
+        {
+            let ptypes: Vec<String> = arr(m, "params")
+                .iter()
+                .map(|p| s(p, "t").to_string())
+                .collect();
+            let suffix = if first_ctor {
+                String::new()
+            } else {
+                format!("_{}", overload_suffix(&ptypes, &java_names))
+            };
             first_ctor = false;
             let rname = fns.claim(&format!("new{suffix}"));
             let construct = fns.claim(&format!("construct{suffix}"));
-            let param_names = map.method(&flat, "<init>", &ptypes).map(|n| n.params.clone()).unwrap_or_default();
+            let param_names = map
+                .method(&flat, "<init>", &ptypes)
+                .map(|n| n.params.clone())
+                .unwrap_or_default();
             methods.insert(
                 ("<init>".to_string(), s(m, "desc").to_string()),
-                MethodInfo { rname, construct, is_static: false, param_names },
+                MethodInfo {
+                    rname,
+                    construct,
+                    is_static: false,
+                    param_names,
+                },
             );
         }
         let mut seen: HashSet<String> = HashSet::new();
@@ -1450,16 +1638,30 @@ fn build_classes(classes_j: &[J], map: &NameMap) -> HashMap<String, ClassInfo> {
                 }
                 "method" if s(m, "name") != "<init>" => {
                     let name = s(m, "name");
-                    let ptypes: Vec<String> = arr(m, "params").iter().map(|p| s(p, "t").to_string()).collect();
+                    let ptypes: Vec<String> = arr(m, "params")
+                        .iter()
+                        .map(|p| s(p, "t").to_string())
+                        .collect();
                     let mapped = map.method(&flat, name, &ptypes);
-                    let java = mapped.and_then(|n| n.name.clone()).unwrap_or_else(|| name.to_string());
+                    let java = mapped
+                        .and_then(|n| n.name.clone())
+                        .unwrap_or_else(|| name.to_string());
                     let base = names::value_base(&java);
-                    let base = if seen.insert(java.clone()) { base } else { format!("{base}_{}", overload_suffix(&ptypes, &java_names)) };
+                    let base = if seen.insert(java.clone()) {
+                        base
+                    } else {
+                        format!("{base}_{}", overload_suffix(&ptypes, &java_names))
+                    };
                     let rname = fns.claim(&base);
                     let param_names = mapped.map(|n| n.params.clone()).unwrap_or_default();
                     methods.insert(
                         (name.to_string(), s(m, "desc").to_string()),
-                        MethodInfo { rname, construct: String::new(), is_static: b(m, "static"), param_names },
+                        MethodInfo {
+                            rname,
+                            construct: String::new(),
+                            is_static: b(m, "static"),
+                            param_names,
+                        },
                     );
                 }
                 _ => {}
@@ -1487,11 +1689,20 @@ pub fn input_classes(ast: &J) -> Vec<names::InputClass<'_>> {
         .iter()
         .map(|c| names::InputClass {
             flat: s(c, "name"),
-            fields: arr(c, "members").iter().filter(|m| s(m, "k") == "field").map(|m| (s(m, "name"), s(m, "t"))).collect(),
+            fields: arr(c, "members")
+                .iter()
+                .filter(|m| s(m, "k") == "field")
+                .map(|m| (s(m, "name"), s(m, "t")))
+                .collect(),
             methods: arr(c, "members")
                 .iter()
                 .filter(|m| s(m, "k") == "method")
-                .map(|m| (s(m, "name"), arr(m, "params").iter().map(|p| s(p, "t")).collect()))
+                .map(|m| {
+                    (
+                        s(m, "name"),
+                        arr(m, "params").iter().map(|p| s(p, "t")).collect(),
+                    )
+                })
                 .collect(),
         })
         .collect()
@@ -1509,12 +1720,24 @@ pub struct Outcome {
 /// Writes the crate for `ast` into `out_dir` (`Cargo.toml`, `src/`, `src/bin/trace.rs`,
 /// `residue.json`, `report.txt`).  `jrt_dependency` is the inline-table body of the
 /// `jrt` dependency (`path = "…"` or `git = "…"`).
-pub fn generate(ast: &J, api: &ApiTable, map: &NameMap, out_dir: &Path, crate_name: &str, jrt_dependency: &str) -> Result<Outcome, String> {
+pub fn generate(
+    ast: &J,
+    api: &ApiTable,
+    map: &NameMap,
+    out_dir: &Path,
+    crate_name: &str,
+    jrt_dependency: &str,
+) -> Result<Outcome, String> {
     let classes_j = arr(ast, "classes").to_vec();
     if classes_j.is_empty() {
         return Err("the AST has no classes".into());
     }
-    let mut g = Gen { classes: build_classes(&classes_j, map), api, stats: Stats::default(), residue: vec![] };
+    let mut g = Gen {
+        classes: build_classes(&classes_j, map),
+        api,
+        stats: Stats::default(),
+        residue: vec![],
+    };
     let io = |e: std::io::Error| format!("{}: {e}", out_dir.display());
     fs::create_dir_all(out_dir.join("src/bin")).map_err(io)?;
 
@@ -1528,7 +1751,12 @@ pub fn generate(ast: &J, api: &ApiTable, map: &NameMap, out_dir: &Path, crate_na
         let flat = s(c, "name").to_string();
         let (sup, ifaces, module, st) = {
             let ci = &g.classes[&flat];
-            (ci.sup.clone(), ci.ifaces.clone(), ci.module.clone(), ci.strukt.clone())
+            (
+                ci.sup.clone(),
+                ci.ifaces.clone(),
+                ci.module.clone(),
+                ci.strukt.clone(),
+            )
         };
         let _ = writeln!(lib, "pub mod {module};");
         if sup == "javax.microedition.midlet.MIDlet" {
@@ -1540,7 +1768,12 @@ pub fn generate(ast: &J, api: &ApiTable, map: &NameMap, out_dir: &Path, crate_na
         if g.classes.contains_key(&sup) {
             // inheritance between user classes is not modelled yet
             let mut cx = Ctx::new(&flat, "<class>", "void");
-            let t = g.todo(&mut cx, "user-class inheritance", &format!("class {flat} extends {sup}"), 0);
+            let t = g.todo(
+                &mut cx,
+                "user-class inheritance",
+                &format!("class {flat} extends {sup}"),
+                0,
+            );
             let _ = writeln!(f, "const _: () = {{ let _ = || {t}; }};");
         }
         // struct with the instance fields
@@ -1578,12 +1811,16 @@ pub fn generate(ast: &J, api: &ApiTable, map: &NameMap, out_dir: &Path, crate_na
             let _ = writeln!(f, "thread_local! {{\n{statics}}}\n");
         }
         // glue for platform callbacks
-        let is_peer = PEER_TYPES.contains(&sup.as_str()) || ifaces.iter().any(|i| PEER_TYPES.contains(&i.as_str()));
+        let is_peer = PEER_TYPES.contains(&sup.as_str())
+            || ifaces.iter().any(|i| PEER_TYPES.contains(&i.as_str()));
         if is_peer {
             let _ = writeln!(f, "pub struct {PEER_STRUCT}(pub jrt::JRef<{st}>);");
             let _ = writeln!(f, "impl jrt::Callbacks for {PEER_STRUCT} {{");
             for (n, d, tpl) in CALLBACKS {
-                if let Some(mi) = g.classes[&flat].methods.get(&(n.to_string(), d.to_string())) {
+                if let Some(mi) = g.classes[&flat]
+                    .methods
+                    .get(&(n.to_string(), d.to_string()))
+                {
                     let _ = writeln!(f, "    {}", tpl.replace("{m}", &mi.rname));
                 }
             }
@@ -1598,9 +1835,16 @@ pub fn generate(ast: &J, api: &ApiTable, map: &NameMap, out_dir: &Path, crate_na
             let t = s(m, "t").to_string();
             let c0 = g.expr(i, &mut cx);
             let v = g.arg(c0, s(i, "t"), &t);
-            let _ = writeln!(f, "    jrt::put!(this, {}, {v});", g.field(&flat, s(m, "name")));
+            let _ = writeln!(
+                f,
+                "    jrt::put!(this, {}, {v});",
+                g.field(&flat, s(m, "name"))
+            );
         }
-        for m in arr(c, "members").iter().filter(|m| s(m, "k") == "init" && !b(m, "static")) {
+        for m in arr(c, "members")
+            .iter()
+            .filter(|m| s(m, "k") == "init" && !b(m, "static"))
+        {
             let mut cx = Ctx::new(&flat, "<instance init>", "void");
             cx.locals = local_names(&[], Some(&m["body"])).1;
             let mut body = String::new();
@@ -1645,20 +1889,36 @@ pub fn generate(ast: &J, api: &ApiTable, map: &NameMap, out_dir: &Path, crate_na
             }
             gen_method(&mut g, &flat, &st, m, &mut f);
         }
-        fs::write(out_dir.join("src").join(format!("{}.rs", module.trim_start_matches("r#"))), f).map_err(io)?;
+        fs::write(
+            out_dir
+                .join("src")
+                .join(format!("{}.rs", module.trim_start_matches("r#"))),
+            f,
+        )
+        .map_err(io)?;
     }
     // entry points
-    let _ = writeln!(lib, "\n/// Runs every static initializer (eagerly, in class order — an accepted deviation).");
+    let _ = writeln!(
+        lib,
+        "\n/// Runs every static initializer (eagerly, in class order — an accepted deviation)."
+    );
     let _ = writeln!(lib, "pub fn static_init_all() {{");
     for m in &init_order {
         let _ = writeln!(lib, "    {m}::static_init();");
     }
     let _ = writeln!(lib, "}}");
     if let Some(m) = &midlet {
-        if let Some(mi) = g.classes[m].methods.get(&("<init>".to_string(), "()void".to_string())) {
+        if let Some(mi) = g.classes[m]
+            .methods
+            .get(&("<init>".to_string(), "()void".to_string()))
+        {
             let module = &g.classes[m].module;
             let _ = writeln!(lib, "\n/// Creates the MIDlet object (Java class `{m}`).");
-            let _ = writeln!(lib, "pub fn new_midlet() -> jrt::Peer {{ {module}::peer({module}::{}()) }}", mi.rname);
+            let _ = writeln!(
+                lib,
+                "pub fn new_midlet() -> jrt::Peer {{ {module}::peer({module}::{}()) }}",
+                mi.rname
+            );
         }
     }
     fs::write(out_dir.join("src/lib.rs"), lib).map_err(io)?;
@@ -1673,7 +1933,11 @@ pub fn generate(ast: &J, api: &ApiTable, map: &NameMap, out_dir: &Path, crate_na
     )
     .map_err(io)?;
     let lib_name = crate_name.replace('-', "_");
-    let entry = if midlet.is_some() { format!("{lib_name}::new_midlet") } else { "|| jrt::Peer::default()".to_string() };
+    let entry = if midlet.is_some() {
+        format!("{lib_name}::new_midlet")
+    } else {
+        "|| jrt::Peer::default()".to_string()
+    };
     fs::write(
         out_dir.join("src/bin/trace.rs"),
         format!(
@@ -1693,7 +1957,12 @@ pub fn generate(ast: &J, api: &ApiTable, map: &NameMap, out_dir: &Path, crate_na
     fs::write(out_dir.join("residue.json"), rj).map_err(io)?;
     let report = report_text(&g.stats, map);
     fs::write(out_dir.join("report.txt"), &report).map_err(io)?;
-    Ok(Outcome { stats: g.stats, residue: g.residue, report, classes: classes_j.len() })
+    Ok(Outcome {
+        stats: g.stats,
+        residue: g.residue,
+        report,
+        classes: classes_j.len(),
+    })
 }
 
 fn gen_method(g: &mut Gen, flat: &str, st: &str, m: &J, f: &mut String) {
@@ -1707,7 +1976,12 @@ fn gen_method(g: &mut Gen, flat: &str, st: &str, m: &J, f: &mut String) {
     let pairs: Vec<(String, String)> = params_j
         .iter()
         .enumerate()
-        .map(|(i, p)| (s(p, "name").to_string(), mi.param_names.get(i).cloned().unwrap_or_default()))
+        .map(|(i, p)| {
+            (
+                s(p, "name").to_string(),
+                mi.param_names.get(i).cloned().unwrap_or_default(),
+            )
+        })
         .collect();
     let (pnames, locals) = local_names(&pairs, m.get("body"));
     cx.locals = locals;
@@ -1729,9 +2003,11 @@ fn gen_method(g: &mut Gen, flat: &str, st: &str, m: &J, f: &mut String) {
     let sts = arr(body, "stmts");
     if ctor {
         // this(...) delegation or super(); then field initializers; then the rest
-        let delegation = sts
-            .first()
-            .filter(|x| s(x, "k") == "expr" && s(&x["e"], "k") == "call" && matches!(s(&x["e"], "implicit"), "super" | "this"));
+        let delegation = sts.first().filter(|x| {
+            s(x, "k") == "expr"
+                && s(&x["e"], "k") == "call"
+                && matches!(s(&x["e"], "implicit"), "super" | "this")
+        });
         let mut rest = sts;
         if let Some(x) = delegation {
             g.stmt(x, &mut cx, &mut bodys, 1);
@@ -1741,8 +2017,18 @@ fn gen_method(g: &mut Gen, flat: &str, st: &str, m: &J, f: &mut String) {
             let _ = writeln!(bodys, "    init_fields(this);");
         }
         g.block(rest, &mut cx, &mut bodys, 1);
-        let _ = writeln!(f, "/// Java constructor `{flat}{}` (line {}).", desc.trim_end_matches("void"), int(m, "line"));
-        let _ = writeln!(f, "pub fn {}({}) {{\n{bodys}}}\n", mi.construct, params.join(", "));
+        let _ = writeln!(
+            f,
+            "/// Java constructor `{flat}{}` (line {}).",
+            desc.trim_end_matches("void"),
+            int(m, "line")
+        );
+        let _ = writeln!(
+            f,
+            "pub fn {}({}) {{\n{bodys}}}\n",
+            mi.construct,
+            params.join(", ")
+        );
         let _ = writeln!(
             f,
             "/// `new {flat}{}`.\npub fn {}({}) -> jrt::JRef<{st}> {{\n    let this = jrt::JRef::new({st}::default());\n    {}(&this{}{});\n    this\n}}\n",
@@ -1756,12 +2042,21 @@ fn gen_method(g: &mut Gen, flat: &str, st: &str, m: &J, f: &mut String) {
     } else {
         g.block(sts, &mut cx, &mut bodys, 1);
         let rrt = g.rty(&ret);
-        let rets = if ret == "void" { String::new() } else { format!(" -> {rrt}") };
+        let rets = if ret == "void" {
+            String::new()
+        } else {
+            format!(" -> {rrt}")
+        };
         if ret != "void" {
             bodys.push_str("    #[allow(unreachable_code)]\n    unreachable!(\"end of a non-void Java method\")\n");
         }
         let _ = writeln!(f, "/// Java `{mname}{desc}` (line {}).", int(m, "line"));
-        let _ = writeln!(f, "pub fn {}({}){rets} {{\n{bodys}}}\n", mi.rname, params.join(", "));
+        let _ = writeln!(
+            f,
+            "pub fn {}({}){rets} {{\n{bodys}}}\n",
+            mi.rname,
+            params.join(", ")
+        );
     }
     if cx.todo_here == 0 {
         g.stats.methods_clean += 1;
@@ -1779,14 +2074,29 @@ fn pct(a: usize, b: usize) -> f64 {
 fn report_text(st: &Stats, map: &NameMap) -> String {
     let mut rep = String::new();
     let _ = writeln!(rep, "methods with a body: {}", st.methods);
-    let _ = writeln!(rep, "methods without todo_ai: {} ({:.1} %)", st.methods_clean, pct(st.methods_clean, st.methods));
+    let _ = writeln!(
+        rep,
+        "methods without todo_ai: {} ({:.1} %)",
+        st.methods_clean,
+        pct(st.methods_clean, st.methods)
+    );
     let _ = writeln!(rep, "statements: {}", st.stmts);
     let _ = writeln!(rep, "todo_ai sites: {}", st.todo_sites);
     let _ = writeln!(rep, "source lines with statements: {}", st.source_lines());
     let todo_in = st.todo_source_lines();
-    let _ = writeln!(rep, "  of them touched by todo_ai: {} ({:.2} %)", todo_in, pct(todo_in, st.source_lines()));
+    let _ = writeln!(
+        rep,
+        "  of them touched by todo_ai: {} ({:.2} %)",
+        todo_in,
+        pct(todo_in, st.source_lines())
+    );
     if !map.is_empty() || !map.warnings.is_empty() {
-        let _ = writeln!(rep, "\nname map: {} entries applied, {} not matched", map.applied, map.warnings.len());
+        let _ = writeln!(
+            rep,
+            "\nname map: {} entries applied, {} not matched",
+            map.applied,
+            map.warnings.len()
+        );
         for w in &map.warnings {
             let _ = writeln!(rep, "  {w}");
         }
@@ -1797,11 +2107,19 @@ fn report_text(st: &Stats, map: &NameMap) -> String {
     for (w, n) in why {
         let _ = writeln!(rep, "  {n:5}  {w}");
     }
-    let _ = writeln!(rep, "\nplatform API used (translated): {} distinct", st.api_used.len());
+    let _ = writeln!(
+        rep,
+        "\nplatform API used (translated): {} distinct",
+        st.api_used.len()
+    );
     for (k, n) in &st.api_used {
         let _ = writeln!(rep, "  {n:5}  {k}");
     }
-    let _ = writeln!(rep, "\nplatform API missing: {} distinct", st.api_missing.len());
+    let _ = writeln!(
+        rep,
+        "\nplatform API missing: {} distinct",
+        st.api_missing.len()
+    );
     for (k, n) in &st.api_missing {
         let _ = writeln!(rep, "  {n:5}  {k}");
     }

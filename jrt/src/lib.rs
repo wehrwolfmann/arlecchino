@@ -39,16 +39,43 @@ impl Throw {
         }
         // the few hierarchy links J2ME code relies on
         let parents: &[(&str, &str)] = &[
-            ("java.lang.ArrayIndexOutOfBoundsException", "java.lang.IndexOutOfBoundsException"),
-            ("java.lang.StringIndexOutOfBoundsException", "java.lang.IndexOutOfBoundsException"),
-            ("java.lang.IndexOutOfBoundsException", "java.lang.RuntimeException"),
-            ("java.lang.NullPointerException", "java.lang.RuntimeException"),
-            ("java.lang.ArithmeticException", "java.lang.RuntimeException"),
-            ("java.lang.NegativeArraySizeException", "java.lang.RuntimeException"),
-            ("java.lang.IllegalArgumentException", "java.lang.RuntimeException"),
-            ("java.lang.NumberFormatException", "java.lang.IllegalArgumentException"),
+            (
+                "java.lang.ArrayIndexOutOfBoundsException",
+                "java.lang.IndexOutOfBoundsException",
+            ),
+            (
+                "java.lang.StringIndexOutOfBoundsException",
+                "java.lang.IndexOutOfBoundsException",
+            ),
+            (
+                "java.lang.IndexOutOfBoundsException",
+                "java.lang.RuntimeException",
+            ),
+            (
+                "java.lang.NullPointerException",
+                "java.lang.RuntimeException",
+            ),
+            (
+                "java.lang.ArithmeticException",
+                "java.lang.RuntimeException",
+            ),
+            (
+                "java.lang.NegativeArraySizeException",
+                "java.lang.RuntimeException",
+            ),
+            (
+                "java.lang.IllegalArgumentException",
+                "java.lang.RuntimeException",
+            ),
+            (
+                "java.lang.NumberFormatException",
+                "java.lang.IllegalArgumentException",
+            ),
             ("java.io.EOFException", "java.io.IOException"),
-            ("javax.microedition.rms.RecordStoreNotFoundException", "javax.microedition.rms.RecordStoreException"),
+            (
+                "javax.microedition.rms.RecordStoreNotFoundException",
+                "javax.microedition.rms.RecordStoreException",
+            ),
         ];
         let mut c = self.class;
         loop {
@@ -78,7 +105,10 @@ fn class_of(e: &JavaError) -> &'static str {
 
 pub fn throw(e: JavaError) -> ! {
     let class = class_of(&e);
-    std::panic::panic_any(Throw { class, err: Some(e) })
+    std::panic::panic_any(Throw {
+        class,
+        err: Some(e),
+    })
 }
 
 /// `throw new T(...)`.
@@ -129,7 +159,9 @@ pub fn install_hook() {
     }
     let prev = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
-        if info.payload().downcast_ref::<Throw>().is_some() || info.payload().downcast_ref::<api::Stop>().is_some() {
+        if info.payload().downcast_ref::<Throw>().is_some()
+            || info.payload().downcast_ref::<api::Stop>().is_some()
+        {
             return;
         }
         prev(info)
@@ -284,7 +316,10 @@ impl<T: Clone + Default> JArr<T> {
         if len < 0 {
             throw(JavaError::NegativeArraySize { length: len });
         }
-        Self(Some(Rc::new(RefCell::new(vec![T::default(); len as usize]))))
+        Self(Some(Rc::new(RefCell::new(vec![
+            T::default();
+            len as usize
+        ]))))
     }
     pub fn from_vec(v: Vec<T>) -> Self {
         Self(Some(Rc::new(RefCell::new(v))))
@@ -352,7 +387,12 @@ pub fn arraycopy<T: Clone + Default>(src: &JArr<T>, sp: i32, dst: &JArr<T>, dp: 
     if src.is_null() || dst.is_null() {
         throw(JavaError::NullPointer);
     }
-    if n < 0 || sp < 0 || dp < 0 || sp as i64 + n as i64 > src.len() as i64 || dp as i64 + n as i64 > dst.len() as i64 {
+    if n < 0
+        || sp < 0
+        || dp < 0
+        || sp as i64 + n as i64 > src.len() as i64
+        || dp as i64 + n as i64 > dst.len() as i64
+    {
         throw(JavaError::IndexOutOfBounds);
     }
     let tmp: Vec<T> = src.with(|s| s[sp as usize..(sp + n) as usize].to_vec());
@@ -407,7 +447,11 @@ impl JStr {
     pub fn index_of_char(&self, c: i32, from: i32) -> i32 {
         let u = self.units();
         let from = from.max(0) as usize;
-        u.iter().skip(from).position(|&x| x as i32 == c).map(|p| (p + from) as i32).unwrap_or(-1)
+        u.iter()
+            .skip(from)
+            .position(|&x| x as i32 == c)
+            .map(|p| (p + from) as i32)
+            .unwrap_or(-1)
     }
     pub fn to_rust(&self) -> String {
         String::from_utf16_lossy(self.units())
@@ -419,12 +463,21 @@ impl JStr {
     pub fn trim(&self) -> JStr {
         let u = self.units();
         let a = u.iter().position(|&c| c > 0x20).unwrap_or(u.len());
-        let b = u.iter().rposition(|&c| c > 0x20).map(|x| x + 1).unwrap_or(a);
+        let b = u
+            .iter()
+            .rposition(|&c| c > 0x20)
+            .map(|x| x + 1)
+            .unwrap_or(a);
         JStr::from_units(u[a..b.max(a)].to_vec())
     }
     /// `String.toUpperCase()` — CLDC maps only ISO-8859-1 letters.
     pub fn to_upper(&self) -> JStr {
-        JStr::from_units(self.units().iter().map(|&c| api::char_to_upper(c)).collect())
+        JStr::from_units(
+            self.units()
+                .iter()
+                .map(|&c| api::char_to_upper(c))
+                .collect(),
+        )
     }
 }
 

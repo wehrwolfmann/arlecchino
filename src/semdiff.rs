@@ -149,7 +149,10 @@ pub fn canon_ref(comment: &str, rev: &BTreeMap<String, String>) -> Ref {
     }
     let re_class = Regex::new(r"^class\s+(.+)$").unwrap();
     if let Some(m) = re_class.captures(&c) {
-        let t = m[1].trim().trim_matches('"').replace("StringBuffer", "StringBuilder");
+        let t = m[1]
+            .trim()
+            .trim_matches('"')
+            .replace("StringBuffer", "StringBuilder");
         let base = Regex::new(r"^\[+L?").unwrap().replace(&t, "").to_string();
         let base = base.trim_end_matches(';').to_string();
         let base = base.rsplit('/').next().unwrap_or(&base).to_string();
@@ -175,7 +178,11 @@ pub fn normsig(sig: &str, rev: &BTreeMap<String, String>) -> String {
         let mut keys: Vec<&String> = rev.keys().collect();
         // longest names first — in case of an engine without \b semantics
         keys.sort_by(|a, b| b.len().cmp(&a.len()).then(a.cmp(b)));
-        let alt = keys.iter().map(|k| regex::escape(k)).collect::<Vec<_>>().join("|");
+        let alt = keys
+            .iter()
+            .map(|k| regex::escape(k))
+            .collect::<Vec<_>>()
+            .join("|");
         match Regex::new(&format!(r"\b({alt})\b")) {
             Ok(re) => re
                 .replace_all(sig, |c: &regex::Captures| {
@@ -194,13 +201,19 @@ pub fn normsig(sig: &str, rev: &BTreeMap<String, String>) -> String {
 ///
 /// Kept separate from spawning the process — this is the core covered by a golden test
 /// against Python on the same `javap` text.
-pub fn parse_javap(stdout: &str, rev: &BTreeMap<String, String>) -> BTreeMap<String, BTreeSet<Ref>> {
+pub fn parse_javap(
+    stdout: &str,
+    rev: &BTreeMap<String, String>,
+) -> BTreeMap<String, BTreeSet<Ref>> {
     let mut res: BTreeMap<String, BTreeSet<Ref>> = BTreeMap::new();
     let mut cur: Option<String> = None;
     let mut refs: BTreeSet<Ref> = BTreeSet::new();
     let off = re_offset();
     let lead = re_lead();
-    for line in stdout.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l)) {
+    for line in stdout
+        .split('\n')
+        .map(|l| l.strip_suffix('\r').unwrap_or(l))
+    {
         let st = line.trim();
         if st.is_empty() || st.starts_with("Compiled from") || st == "{" || st == "}" {
             continue;
@@ -212,7 +225,11 @@ pub fn parse_javap(stdout: &str, rev: &BTreeMap<String, String>) -> BTreeMap<Str
             if let Some(c) = cur.take() {
                 res.insert(c, std::mem::take(&mut refs));
             }
-            cur = Some(if is_clinit { "<clinit>".to_string() } else { normsig(st, rev) });
+            cur = Some(if is_clinit {
+                "<clinit>".to_string()
+            } else {
+                normsig(st, rev)
+            });
             refs = BTreeSet::new();
             continue;
         }
@@ -350,7 +367,10 @@ pub fn compare_maps(
             }),
         }
     }
-    ClassResult { class: binary_name.to_string(), flagged }
+    ClassResult {
+        class: binary_name.to_string(),
+        flagged,
+    }
 }
 
 // ───────────────────────────── orchestration ─────────────────────────────────
@@ -544,7 +564,10 @@ mod tests {
             ("Field".into(), "H".into(), "I".into())
         );
         assert_eq!(
-            canon_ref(" InterfaceMethod javax/microedition/media/Player.start:()V", &rev),
+            canon_ref(
+                " InterfaceMethod javax/microedition/media/Player.start:()V",
+                &rev
+            ),
             ("InterfaceMethod".into(), "start".into(), "()V".into())
         );
         assert_eq!(

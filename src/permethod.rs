@@ -53,7 +53,9 @@ const STMT_KEYWORDS: &[&str] = &[
 
 fn first_token(s: &str) -> &str {
     let t = s.trim_start();
-    let end = t.find(|c: char| !(c.is_alphanumeric() || c == '_' || c == '$')).unwrap_or(t.len());
+    let end = t
+        .find(|c: char| !(c.is_alphanumeric() || c == '_' || c == '$'))
+        .unwrap_or(t.len());
     &t[..end]
 }
 
@@ -148,7 +150,11 @@ pub fn method_spans(text: &str) -> Vec<(String, usize, usize)> {
             // implementation: its source name is the enclosing class name, which a
             // normaliser can rename between engines, and then the same constructor
             // would carry two different keys and never match.
-            let name = if cap.name("ret").is_none() { "<init>" } else { name };
+            let name = if cap.name("ret").is_none() {
+                "<init>"
+            } else {
+                name
+            };
             let key = make_key(name, params);
             let start = idx + 1;
             let end = match_end(&lines, idx);
@@ -304,8 +310,7 @@ pub fn merge_per_method(
                 donor_texts.push(((*n).clone(), util::read_text_lossy(f).unwrap_or_default()));
             }
         }
-        let (best, sub) =
-            per_method_merge(rel, &base_text, &donor_texts, |t| compile_one(t, rel));
+        let (best, sub) = per_method_merge(rel, &base_text, &donor_texts, |t| compile_one(t, rel));
         if best != base_text && compile_one(&best, rel) < per_iso[rel] {
             let _ = std::fs::write(&target, &best);
             per_iso.insert(rel.clone(), compile_one(&best, rel));
@@ -333,7 +338,10 @@ mod tests {
     fn param_modifiers_do_not_become_the_type() {
         assert_eq!(param_type("final boolean b"), "boolean");
         assert_eq!(param_type("boolean b"), "boolean");
-        assert_eq!(param_type("final java.io.DataInputStream in"), "DataInputStream");
+        assert_eq!(
+            param_type("final java.io.DataInputStream in"),
+            "DataInputStream"
+        );
         assert_eq!(param_type("@Nonnull final String s"), "String");
         assert_eq!(param_type("int[] a"), "int");
         assert_eq!(param_type("final String... rest"), "String");
@@ -367,7 +375,10 @@ mod tests {
         let src = "class q {\n    public q(int a, int b) {\n        this.a = a;\n    }\n\
                    \n    public void a(Graphics g) {\n        g.f();\n    }\n}\n";
         let keys: Vec<String> = method_spans(src).into_iter().map(|(k, _, _)| k).collect();
-        assert_eq!(keys, vec!["<init>(int,int)".to_string(), "a(Graphics)".to_string()]);
+        assert_eq!(
+            keys,
+            vec!["<init>(int,int)".to_string(), "a(Graphics)".to_string()]
+        );
     }
 
     /// Spans are 1-based and end on the matching closing brace.

@@ -20,7 +20,10 @@ const FALLBACK_ICON_NAME: &str = "applications-development";
 /// themed one, because a StatusNotifierItem with an unresolvable name shows nothing.
 fn tray_icon_name() -> String {
     let home = crate::launcher::home_dir();
-    if crate::launcher::icon_paths(&home).iter().any(|p| p.exists()) {
+    if crate::launcher::icon_paths(&home)
+        .iter()
+        .any(|p| p.exists())
+    {
         crate::launcher::ICON_NAME.to_string()
     } else {
         FALLBACK_ICON_NAME.to_string()
@@ -63,7 +66,8 @@ impl ksni::Tray for ArlTray {
             StandardItem {
                 label: t("tray_open").into(),
                 activate: Box::new(|s: &mut Self| {
-                    s.ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+                    s.ctx
+                        .send_viewport_cmd(egui::ViewportCommand::Visible(true));
                     s.ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
                     s.ctx.request_repaint();
                 }),

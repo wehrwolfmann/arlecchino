@@ -98,15 +98,20 @@ fn gh_token() -> Option<String> {
 
 // ── GitHub release helpers ───────────────────────────────────────────────────
 fn http_get_json(url: &str) -> Result<serde_json::Value, String> {
-    let resp = gh_request(url, Duration::from_secs(60)).call().map_err(|e| e.to_string())?;
-    resp.into_json::<serde_json::Value>().map_err(|e| e.to_string())
+    let resp = gh_request(url, Duration::from_secs(60))
+        .call()
+        .map_err(|e| e.to_string())?;
+    resp.into_json::<serde_json::Value>()
+        .map_err(|e| e.to_string())
 }
 
 fn download(url: &str, dst: &Path) -> Result<(), String> {
     if let Some(p) = dst.parent() {
         std::fs::create_dir_all(p).map_err(|e| e.to_string())?;
     }
-    let resp = gh_request(url, Duration::from_secs(300)).call().map_err(|e| e.to_string())?;
+    let resp = gh_request(url, Duration::from_secs(300))
+        .call()
+        .map_err(|e| e.to_string())?;
     let mut reader = resp.into_reader();
     let mut f = std::fs::File::create(dst).map_err(|e| e.to_string())?;
     std::io::copy(&mut reader, &mut f).map_err(|e| e.to_string())?;
@@ -140,10 +145,16 @@ fn tagged_asset(
 fn engine_pred(name: &str) -> Box<dyn Fn(&str) -> bool> {
     match name {
         "vineflower" => Box::new(|a: &str| {
-            a.ends_with(".jar") && !a.contains("slim") && !a.contains("sources") && !a.contains("javadoc")
+            a.ends_with(".jar")
+                && !a.contains("slim")
+                && !a.contains("sources")
+                && !a.contains("javadoc")
         }),
         "cfr" => Box::new(|a: &str| {
-            a.starts_with("cfr-") && a.ends_with(".jar") && !a.contains("javadoc") && !a.contains("sources")
+            a.starts_with("cfr-")
+                && a.ends_with(".jar")
+                && !a.contains("javadoc")
+                && !a.contains("sources")
         }),
         "procyon" => Box::new(|a: &str| {
             a.starts_with("procyon-decompiler")
@@ -151,7 +162,9 @@ fn engine_pred(name: &str) -> Box<dyn Fn(&str) -> bool> {
                 && !a.contains("sources")
                 && !a.contains("javadoc")
         }),
-        "jadx" => Box::new(|a: &str| a.starts_with("jadx-") && a.ends_with(".zip") && !a.contains("gui")),
+        "jadx" => {
+            Box::new(|a: &str| a.starts_with("jadx-") && a.ends_with(".zip") && !a.contains("gui"))
+        }
         "jd-core" => Box::new(|a: &str| a.starts_with("jd-cli") && a.ends_with("-dist.zip")),
         "sporeflower" => Box::new(|a: &str| Some(a) == sporeflower_asset()),
         _ => Box::new(|_: &str| false),
@@ -211,7 +224,14 @@ fn unpack_sporeflower(archive: &Path, root: &Path) -> Result<(), String> {
     }
 }
 
-const GH_ORDER: &[&str] = &["vineflower", "cfr", "procyon", "jadx", "jd-core", "sporeflower"];
+const GH_ORDER: &[&str] = &[
+    "vineflower",
+    "cfr",
+    "procyon",
+    "jadx",
+    "jd-core",
+    "sporeflower",
+];
 
 /// Engines fetched as a single pinned jar (name, url, target filename).  Jode is the
 /// classic 2001 decompiler; Fernflower is the standalone JetBrains engine (repackaged
@@ -277,7 +297,8 @@ pub fn setup_engines(root: &Path, only: Option<&[String]>) -> Vec<(String, Strin
                 #[cfg(unix)]
                 {
                     use std::os::unix::fs::PermissionsExt;
-                    let _ = std::fs::set_permissions(&jadx_bin, std::fs::Permissions::from_mode(0o755));
+                    let _ =
+                        std::fs::set_permissions(&jadx_bin, std::fs::Permissions::from_mode(0o755));
                 }
                 let _ = std::fs::remove_file(&zpath);
                 format!("ok (jadx/bin/jadx) [{tag}]")
@@ -329,7 +350,10 @@ pub fn setup_engines(root: &Path, only: Option<&[String]>) -> Vec<(String, Strin
                 if let Err(e) = download(&url, &target) {
                     return format!("FAILED: {e}");
                 }
-                format!("ok ({}) [{tag}]", target.file_name().unwrap().to_string_lossy())
+                format!(
+                    "ok ({}) [{tag}]",
+                    target.file_name().unwrap().to_string_lossy()
+                )
             }
         })();
         result.push((name.to_string(), status));
@@ -363,14 +387,20 @@ pub fn setup_engines(root: &Path, only: Option<&[String]>) -> Vec<(String, Strin
     // under ~/.arlecchino (next to engines/), not in the engines root, so it is
     // shared regardless of which engine config is used.
     if only.is_none() || in_only("midp-stub") {
-        result.push(("midp-stub".to_string(), crate::midp_stub::build_stub(None, None)));
+        result.push((
+            "midp-stub".to_string(),
+            crate::midp_stub::build_stub(None, None),
+        ));
     }
     // The MIDP runtime (LGPL fork of MicroEmulator) is a SEPARATE repository/artifact,
     // it is never downloaded or vendored here. This step only FINDS
     // midp-rt.jar (configurable: $ARLECCHINO_MIDP_RT / engines root / fork
     // checkout) and reports whether its ASM jars are next to it.
     if only.is_none() || in_only("midp-rt") {
-        result.push(("midp-rt".to_string(), crate::midprun::setup_midp_rt(Some(root))));
+        result.push((
+            "midp-rt".to_string(),
+            crate::midprun::setup_midp_rt(Some(root)),
+        ));
     }
     result
 }
@@ -456,8 +486,14 @@ fn download_freej2me_release(dst_dir: &Path) -> Option<String> {
     ))
 }
 
-pub fn setup_freej2me(root: Option<&Path>, prebuilt: Option<&Path>, src_dir: Option<&Path>) -> String {
-    let root = root.map(|p| p.to_path_buf()).unwrap_or_else(engines_root_default);
+pub fn setup_freej2me(
+    root: Option<&Path>,
+    prebuilt: Option<&Path>,
+    src_dir: Option<&Path>,
+) -> String {
+    let root = root
+        .map(|p| p.to_path_buf())
+        .unwrap_or_else(engines_root_default);
     let dst = root.join("freej2me.jar");
     if let Some(pb) = prebuilt {
         if pb.exists() {
@@ -567,7 +603,15 @@ pub fn build_freej2me(src: &Path, dst: &Path) -> String {
 
     let n_cls = util::rglob_ext(&classes, "class").len();
     if n_cls == 0 {
-        let tail: String = r.stderr.chars().rev().take(800).collect::<String>().chars().rev().collect();
+        let tail: String = r
+            .stderr
+            .chars()
+            .rev()
+            .take(800)
+            .collect::<String>()
+            .chars()
+            .rev()
+            .collect();
         return format!("FAILED javac (no classes). tail:\n{tail}");
     }
 
@@ -605,7 +649,15 @@ pub fn build_freej2me(src: &Path, dst: &Path) -> String {
     ];
     let rj = util::run_capture(&argv, None);
     if rj.status != Some(0) || !dst.exists() {
-        let tail: String = rj.stderr.chars().rev().take(400).collect::<String>().chars().rev().collect();
+        let tail: String = rj
+            .stderr
+            .chars()
+            .rev()
+            .take(400)
+            .collect::<String>()
+            .chars()
+            .rev()
+            .collect();
         return format!("FAILED jar: {tail}");
     }
     let main_ok = classes
@@ -688,7 +740,10 @@ mod tests {
         let _g = clean_env();
         for (_name, repo, tag) in PINNED {
             let url = release_api_url(repo, tag);
-            assert_eq!(url, format!("https://api.github.com/repos/{repo}/releases/tags/{tag}"));
+            assert_eq!(
+                url,
+                format!("https://api.github.com/repos/{repo}/releases/tags/{tag}")
+            );
             assert!(!url.contains("releases/latest"), "{url}");
             assert!(url.contains(&format!("/tags/{tag}")), "{url}");
         }
@@ -709,8 +764,12 @@ mod tests {
         // negative: sources/javadoc/slim/gui variants must NOT match
         assert!(!engine_pred("vineflower")("vineflower-1.12.0-slim.jar"));
         assert!(!engine_pred("cfr")("cfr-0.152-sources.jar"));
-        assert!(!engine_pred("procyon")("procyon-decompiler-0.6.0-sources.jar"));
-        assert!(!engine_pred("procyon")("procyon-decompiler-0.6.0-javadoc.jar"));
+        assert!(!engine_pred("procyon")(
+            "procyon-decompiler-0.6.0-sources.jar"
+        ));
+        assert!(!engine_pred("procyon")(
+            "procyon-decompiler-0.6.0-javadoc.jar"
+        ));
         assert!(!engine_pred("jadx")("jadx-gui-1.5.5.zip"));
     }
 
@@ -723,9 +782,8 @@ mod tests {
         let tag = engine_tag("jd-core");
         assert_eq!(tag, "jd-cli-1.3.0-beta-1");
         assert_eq!(engine_repo("jd-core"), "intoolswetrust/jd-cli");
-        assert!(release_api_url(engine_repo("jd-core"), &tag).ends_with(
-            "/repos/intoolswetrust/jd-cli/releases/tags/jd-cli-1.3.0-beta-1"
-        ));
+        assert!(release_api_url(engine_repo("jd-core"), &tag)
+            .ends_with("/repos/intoolswetrust/jd-cli/releases/tags/jd-cli-1.3.0-beta-1"));
         assert!(engine_pred("jd-core")("jd-cli-1.3.0-beta-1-dist.zip"));
         assert!(!engine_pred("jd-core")("jd-cli-1.3.0-beta-1-dist.tar.gz"));
     }
@@ -739,7 +797,10 @@ mod tests {
         assert_eq!(engine_repo("sporeflower"), "hourianto/sporeflower");
         assert!(GH_ORDER.contains(&"sporeflower"));
         let url = release_api_url(engine_repo("sporeflower"), &engine_tag("sporeflower"));
-        assert!(url.ends_with("/repos/hourianto/sporeflower/releases/tags/v2026.11.08.40.1"), "{url}");
+        assert!(
+            url.ends_with("/repos/hourianto/sporeflower/releases/tags/v2026.11.08.40.1"),
+            "{url}"
+        );
         let pred = engine_pred("sporeflower");
         if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
             assert!(pred("sporeflower-linux-x86_64.tar.gz"));
@@ -766,7 +827,10 @@ mod tests {
             .iter()
             .find(|(n, _, _)| *n == "sporeflower-legacy")
             .expect("sporeflower-legacy in DIRECT_JARS");
-        assert!(url.contains("/releases/download/v2026.11.03.38.1/"), "{url}");
+        assert!(
+            url.contains("/releases/download/v2026.11.03.38.1/"),
+            "{url}"
+        );
         assert!(!url.contains("latest"), "{url}");
         assert_eq!(*target, "sporeflower-legacy.jar");
     }
@@ -785,7 +849,10 @@ mod tests {
             std::env::set_var(var, override_);
             assert_eq!(engine_tag(name), override_);
             let url = release_api_url(engine_repo(name), &engine_tag(name));
-            assert!(url.ends_with(&format!("/releases/tags/{override_}")), "{url}");
+            assert!(
+                url.ends_with(&format!("/releases/tags/{override_}")),
+                "{url}"
+            );
             std::env::remove_var(var);
         }
     }

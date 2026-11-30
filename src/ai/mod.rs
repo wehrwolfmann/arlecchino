@@ -252,7 +252,18 @@ fn pct(x: (usize, usize)) -> String {
 pub fn coverage(world: &World, plan: Option<&names::Plan>, labels: &[mapfile::Label]) -> Coverage {
     let mut c = Coverage::default();
     let overrides_external = |owner: &str, n: &str, d: &str| {
-        world.ancestors(owner).iter().filter(|a| !world.in_jar(a)).any(|a| world.ext.known.get(a).map(|ci| ci.methods.iter().any(|m| m.name == n && m.desc == d)).unwrap_or(false))
+        world
+            .ancestors(owner)
+            .iter()
+            .filter(|a| !world.in_jar(a))
+            .any(|a| {
+                world
+                    .ext
+                    .known
+                    .get(a)
+                    .map(|ci| ci.methods.iter().any(|m| m.name == n && m.desc == d))
+                    .unwrap_or(false)
+            })
     };
     for (cn, ci) in world.classes {
         let simple = names::simple_name(cn);
@@ -265,22 +276,46 @@ pub fn coverage(world: &World, plan: Option<&names::Plan>, labels: &[mapfile::La
         }
         for f in ci.fields.iter().filter(|f| !f.is_synthetic()) {
             c.fields.1 += 1;
-            let named = plan.map(|p| p.fields.contains_key(&(cn.clone(), f.name.clone()))).unwrap_or(false);
+            let named = plan
+                .map(|p| p.fields.contains_key(&(cn.clone(), f.name.clone())))
+                .unwrap_or(false);
             if named || !names::looks_obfuscated(&f.name) {
                 c.fields.0 += 1;
             }
         }
-        for m in ci.methods.iter().filter(|m| !m.is_synthetic() && m.name != "<init>" && m.name != "<clinit>") {
+        for m in ci
+            .methods
+            .iter()
+            .filter(|m| !m.is_synthetic() && m.name != "<init>" && m.name != "<clinit>")
+        {
             c.methods.1 += 1;
-            let named = plan.map(|p| p.methods.contains_key(&(cn.clone(), m.name.clone(), m.desc.clone()))).unwrap_or(false);
-            if named || !names::looks_obfuscated(&m.name) || overrides_external(cn, &m.name, &m.desc) {
+            let named = plan
+                .map(|p| {
+                    p.methods
+                        .contains_key(&(cn.clone(), m.name.clone(), m.desc.clone()))
+                })
+                .unwrap_or(false);
+            if named
+                || !names::looks_obfuscated(&m.name)
+                || overrides_external(cn, &m.name, &m.desc)
+            {
                 c.methods.0 += 1;
             }
         }
     }
     for l in labels {
         c.locals.1 += 1;
-        if plan.map(|p| p.locals.contains_key(&(l.owner.clone(), l.method.clone(), l.desc.clone(), l.label.clone()))).unwrap_or(false) {
+        if plan
+            .map(|p| {
+                p.locals.contains_key(&(
+                    l.owner.clone(),
+                    l.method.clone(),
+                    l.desc.clone(),
+                    l.label.clone(),
+                ))
+            })
+            .unwrap_or(false)
+        {
             c.locals.0 += 1;
         }
     }
@@ -328,7 +363,12 @@ fn run_rename(a: &AiRenameArgs, complete: bool) -> i32 {
     let manifest = classfile::manifest_classes(&jar);
     let world = World::new(&classes, &ext, &manifest);
     let unknown = external::unknown_supertypes(&classes, &ext);
-    println!("   classes: {}   external types known: {}   unknown: {}", classes.len(), ext.known.len(), unknown.len());
+    println!(
+        "   classes: {}   external types known: {}   unknown: {}",
+        classes.len(),
+        ext.known.len(),
+        unknown.len()
+    );
     if !unknown.is_empty() {
         println!(
             "   note: unknown external supertypes ({}) — inheritable members of their subclasses stay locked",
@@ -338,16 +378,28 @@ fn run_rename(a: &AiRenameArgs, complete: bool) -> i32 {
 
     // ── the name map ────────────────────────────────────────────────────────
     let jar_sha = crate::diffrun::sha256_hex(&std::fs::read(&jar).unwrap_or_default());
-    let names_path = a.names.as_ref().map(|p| util::absolutize(Path::new(p))).unwrap_or_else(|| out.join("mappings"));
+    let names_path = a
+        .names
+        .as_ref()
+        .map(|p| util::absolutize(Path::new(p)))
+        .unwrap_or_else(|| out.join("mappings"));
     let legacy = names_path.extension().map(|e| e == "json").unwrap_or(false);
-    let map_target = if legacy { out.join("mappings") } else { names_path.clone() };
+    let map_target = if legacy {
+        out.join("mappings")
+    } else {
+        names_path.clone()
+    };
     if a.fresh {
         if let Some(b) = set_aside(&map_target) {
             println!("   --fresh: previous map set aside as {}", b.display());
         }
     }
     let mut map_errors: Vec<String> = Vec::new();
-    let mut map = NameMap { version: MAP_VERSION, jar_sha256: jar_sha.clone(), entries: vec![] };
+    let mut map = NameMap {
+        version: MAP_VERSION,
+        jar_sha256: jar_sha.clone(),
+        entries: vec![],
+    };
     if legacy && !a.fresh && names_path.exists() {
         match NameMap::load(&names_path) {
             Ok(m) => {
@@ -376,7 +428,13 @@ fn run_rename(a: &AiRenameArgs, complete: bool) -> i32 {
         map.merge_new(entries);
     }
     if !files.is_empty() {
-        println!("   name map: {} ({} file(s), {} names, {} semantic annotation(s))", map_target.display(), files.len(), map.entries.len(), semantic);
+        println!(
+            "   name map: {} ({} file(s), {} names, {} semantic annotation(s))",
+            map_target.display(),
+            files.len(),
+            map.entries.len(),
+            semantic
+        );
     } else if a.names.is_some() && !legacy {
         println!("ai-rename: no .map files at {}", map_target.display());
         if a.apply_only {
@@ -410,16 +468,35 @@ fn run_rename(a: &AiRenameArgs, complete: bool) -> i32 {
         cfg_id = cfg.id();
         let pre = names::plan(&world, &map);
         // a source tree decompiled from the renamed jar shows the new names
-        let renamed_src = src.as_ref().map(|s| pre.classes.values().any(|c| s.join(format!("{c}.java")).exists())).unwrap_or(false);
+        let renamed_src = src
+            .as_ref()
+            .map(|s| {
+                pre.classes
+                    .values()
+                    .any(|c| s.join(format!("{c}.java")).exists())
+            })
+            .unwrap_or(false);
         let ctx = suggest::Context {
             plan: if renamed_src { Some(&pre) } else { None },
             labels: &labels,
             named: map.entries.iter().map(|e| e.key()).collect(),
         };
         let jobs = suggest::collect_jobs_with(&world, src.as_deref(), &ctx);
-        let opt = suggest::Options { batch_tokens: a.model.batch_tokens, reply_tokens: cfg.max_tokens.min(16_000), ..Default::default() };
+        let opt = suggest::Options {
+            batch_tokens: a.model.batch_tokens,
+            reply_tokens: cfg.max_tokens.min(16_000),
+            ..Default::default()
+        };
         let nsym: usize = jobs.iter().map(|j| j.symbols.len()).sum();
-        let nloc: usize = jobs.iter().map(|j| j.symbols.iter().filter(|s| s.kind == names::Kind::Local).count()).sum();
+        let nloc: usize = jobs
+            .iter()
+            .map(|j| {
+                j.symbols
+                    .iter()
+                    .filter(|s| s.kind == names::Kind::Local)
+                    .count()
+            })
+            .sum();
         let nbatches = suggest::batches(&jobs, &world, &opt).len();
         println!("   to name: {nsym} symbols ({nloc} parameters/locals) in {} files -> {nbatches} request(s)", jobs.len());
         if src.is_none() {
@@ -427,12 +504,28 @@ fn run_rename(a: &AiRenameArgs, complete: bool) -> i32 {
         } else if nloc == 0 && !labels.is_empty() {
             println!("   note: the source shows no local labels — pass the `decompiled/merged` of the previous run to name locals");
         }
-        if let Some(code) = gate("ai-rename", "the decompiled source of the jar's obfuscated classes", &cfg, &a.model) {
+        if let Some(code) = gate(
+            "ai-rename",
+            "the decompiled source of the jar's obfuscated classes",
+            &cfg,
+            &a.model,
+        ) {
             return code;
         }
-        let mut glossary: BTreeMap<String, String> = pre.classes.iter().map(|(o, n)| (o.clone(), names::simple_name(n).to_string())).collect();
+        let mut glossary: BTreeMap<String, String> = pre
+            .classes
+            .iter()
+            .map(|(o, n)| (o.clone(), names::simple_name(n).to_string()))
+            .collect();
         if a.model.dry_run {
-            save_prompts(&out.join("ai-prompts"), &jobs, &world, &opt, &glossary, ctx.plan);
+            save_prompts(
+                &out.join("ai-prompts"),
+                &jobs,
+                &world,
+                &opt,
+                &glossary,
+                ctx.plan,
+            );
         }
         let live: Option<LiveModel> = if a.model.dry_run || jobs.is_empty() {
             None
@@ -449,7 +542,8 @@ fn run_rename(a: &AiRenameArgs, complete: bool) -> i32 {
             Some(m) => Model::Live(CachedModel::new(m as &dyn ChatModel, &a.model.cache_dir())),
             None => Model::Offline(CachedModel::offline(&cfg.id(), &a.model.cache_dir())),
         };
-        let (entries, rep) = suggest::run_with(model.get(), &world, &jobs, &opt, &mut glossary, ctx.plan);
+        let (entries, rep) =
+            suggest::run_with(model.get(), &world, &jobs, &opt, &mut glossary, ctx.plan);
         cache_stats = model.get().stats();
         usage = live.as_ref().map(|m| m.usage());
         for e in &entries {
@@ -460,7 +554,10 @@ fn run_rename(a: &AiRenameArgs, complete: bool) -> i32 {
             };
         }
         let added = map.merge_new(entries);
-        println!("   model proposed {added} new names ({} requests, {} cache hits)", rep.requests, cache_stats.0);
+        println!(
+            "   model proposed {added} new names ({} requests, {} cache hits)",
+            rep.requests, cache_stats.0
+        );
         suggest_report = Some(rep);
     }
 
@@ -471,7 +568,10 @@ fn run_rename(a: &AiRenameArgs, complete: bool) -> i32 {
     }
     let pg = out.join("ai-names.mapping.txt");
     let _ = std::fs::write(&pg, names::proguard_mapping(&world, &plan));
-    println!("   plan: {} applied, {} rejected", plan.applied, plan.rejected);
+    println!(
+        "   plan: {} applied, {} rejected",
+        plan.applied, plan.rejected
+    );
 
     // ── the jar ─────────────────────────────────────────────────────────────
     let mut applied_jar = None;
@@ -481,9 +581,15 @@ fn run_rename(a: &AiRenameArgs, complete: bool) -> i32 {
     } else if plan.is_empty() && a.no_labels {
         apply_msg = "nothing to apply".into();
     } else {
-        let stem = jar.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+        let stem = jar
+            .file_stem()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default();
         let out_jar = out.join(format!("{stem}.ai-renamed.jar"));
-        let lo = apply::LocalOptions { label_all: !a.no_labels, labels_out: Some(labels_path.clone()) };
+        let lo = apply::LocalOptions {
+            label_all: !a.no_labels,
+            labels_out: Some(labels_path.clone()),
+        };
         match apply::apply_with(&plan, &jar, &out_jar, None, &lo) {
             Ok(msg) => {
                 let mut lines = msg.lines();
@@ -511,15 +617,33 @@ fn run_rename(a: &AiRenameArgs, complete: bool) -> i32 {
     let mut want = mapfile::wanted(&world, &plan, &labels);
     if !complete {
         // only what the files or the plan name — no worksheet lines for the rest
-        want.classes.retain(|c, n| plan.classes.contains_key(c) || n != names::simple_name(c));
-        want.fields.retain(|(o, f, _), _| plan.fields.contains_key(&(o.clone(), f.clone())));
-        want.methods.retain(|k, _| plan.methods.contains_key(k) || plan.locals.keys().any(|(o, m, d, _)| (o, m, d) == (&k.0, &k.1, &k.2)));
+        want.classes
+            .retain(|c, n| plan.classes.contains_key(c) || n != names::simple_name(c));
+        want.fields
+            .retain(|(o, f, _), _| plan.fields.contains_key(&(o.clone(), f.clone())));
+        want.methods.retain(|k, _| {
+            plan.methods.contains_key(k)
+                || plan
+                    .locals
+                    .keys()
+                    .any(|(o, m, d, _)| (o, m, d) == (&k.0, &k.1, &k.2))
+        });
         for (k, lw) in want.locals.iter_mut() {
-            lw.retain(|l, _| plan.locals.contains_key(&(k.0.clone(), k.1.clone(), k.2.clone(), l.clone())));
+            lw.retain(|l, _| {
+                plan.locals
+                    .contains_key(&(k.0.clone(), k.1.clone(), k.2.clone(), l.clone()))
+            });
         }
         want.locals.retain(|_, lw| !lw.is_empty());
-        let keep: BTreeSet<String> = want.methods.keys().map(|k| k.0.clone()).chain(want.fields.keys().map(|k| k.0.clone())).chain(want.locals.keys().map(|k| k.0.clone())).collect();
-        want.classes.retain(|c, _| plan.classes.contains_key(c) || keep.contains(c));
+        let keep: BTreeSet<String> = want
+            .methods
+            .keys()
+            .map(|k| k.0.clone())
+            .chain(want.fields.keys().map(|k| k.0.clone()))
+            .chain(want.locals.keys().map(|k| k.0.clone()))
+            .collect();
+        want.classes
+            .retain(|c, _| plan.classes.contains_key(c) || keep.contains(c));
     }
     let changes = mapfile::patch(&world, &plan, &files, &want, &map_target, &auto);
     if !a.model.dry_run {
@@ -533,9 +657,16 @@ fn run_rename(a: &AiRenameArgs, complete: bool) -> i32 {
             }
         }
     }
-    println!("   name map: {} file(s) updated -> {}", changes.len(), map_target.display());
+    println!(
+        "   name map: {} file(s) updated -> {}",
+        changes.len(),
+        map_target.display()
+    );
     let after = coverage(&world, Some(&plan), &labels);
-    let before = Coverage { locals: (0, after.locals.1.max(before.locals.1)), ..before };
+    let before = Coverage {
+        locals: (0, after.locals.1.max(before.locals.1)),
+        ..before
+    };
     println!(
         "   readable names before -> after: classes {} -> {}, methods {} -> {}, fields {} -> {}, parameters/locals {} -> {}",
         pct(before.classes),
@@ -551,11 +682,26 @@ fn run_rename(a: &AiRenameArgs, complete: bool) -> i32 {
         println!("   note: {semantic} semantic annotation(s) (domains/flags) in the map — applied by Sporeflower (`sporeflower {} OUT --mappings {}`), not by the bytecode applier", jar.display(), map_target.display());
     }
 
-    let report = render_rename_report(&jar, &cfg_id, &plan, suggest_report.as_ref(), usage, cache_stats, &apply_msg, &map_target, &map_errors, (before, after), semantic);
+    let report = render_rename_report(
+        &jar,
+        &cfg_id,
+        &plan,
+        suggest_report.as_ref(),
+        usage,
+        cache_stats,
+        &apply_msg,
+        &map_target,
+        &map_errors,
+        (before, after),
+        semantic,
+    );
     let _ = std::fs::write(out.join("ai-rename-report.md"), report);
     println!("   report: {}", out.join("ai-rename-report.md").display());
     if a.model.dry_run {
-        println!("   dry run: prompts in {}", out.join("ai-prompts").display());
+        println!(
+            "   dry run: prompts in {}",
+            out.join("ai-prompts").display()
+        );
     }
 
     if a.decompile {
@@ -577,12 +723,22 @@ fn run_rename(a: &AiRenameArgs, complete: bool) -> i32 {
     0
 }
 
-fn save_prompts(dir: &Path, jobs: &[suggest::Job], world: &World, opt: &suggest::Options, glossary: &BTreeMap<String, String>, plan: Option<&names::Plan>) {
+fn save_prompts(
+    dir: &Path,
+    jobs: &[suggest::Job],
+    world: &World,
+    opt: &suggest::Options,
+    glossary: &BTreeMap<String, String>,
+    plan: Option<&names::Plan>,
+) {
     let _ = std::fs::create_dir_all(dir);
     for (i, b) in suggest::batches(jobs, world, opt).iter().enumerate() {
         let batch: Vec<&suggest::Job> = b.iter().map(|&k| &jobs[k]).collect();
         let (req, _) = suggest::build_request_with(&batch, world, glossary, opt, plan);
-        let text = format!("=== SYSTEM ===\n{}\n\n=== USER ===\n{}", req.system, req.messages[0].content);
+        let text = format!(
+            "=== SYSTEM ===\n{}\n\n=== USER ===\n{}",
+            req.system, req.messages[0].content
+        );
         let _ = std::fs::write(dir.join(format!("batch-{:03}.txt", i + 1)), text);
     }
 }
@@ -601,12 +757,22 @@ fn render_rename_report(
     cov: (Coverage, Coverage),
     semantic: usize,
 ) -> String {
-    let mut s = format!("# ai-rename report\n\n- jar: `{}`\n- model: `{model}`\n- name map: `{}`\n", jar.display(), map_target.display());
+    let mut s = format!(
+        "# ai-rename report\n\n- jar: `{}`\n- model: `{model}`\n- name map: `{}`\n",
+        jar.display(),
+        map_target.display()
+    );
     if let Some(r) = rep {
-        s.push_str(&format!("- requests: {} (cache hits {}, misses {})\n", r.requests, cache.0, cache.1));
+        s.push_str(&format!(
+            "- requests: {} (cache hits {}, misses {})\n",
+            r.requests, cache.0, cache.1
+        ));
     }
     if let Some(u) = usage {
-        s.push_str(&format!("- tokens spent: {} in / {} out over {} API calls\n", u.input_tokens, u.output_tokens, u.calls));
+        s.push_str(&format!(
+            "- tokens spent: {} in / {} out over {} API calls\n",
+            u.input_tokens, u.output_tokens, u.calls
+        ));
     }
     s.push_str(&format!(
         "- names: {} applied, {} rejected\n- remapped: {} classes, {} method refs, {} field refs, {} parameters/locals\n- jar: {apply_msg}\n",
@@ -644,7 +810,10 @@ fn render_rename_report(
     }
     if let Some(r) = rep {
         if !r.truncated.is_empty() {
-            s.push_str(&format!("\nSource shown CUT (too large for one request): {}\n", r.truncated.join(", ")));
+            s.push_str(&format!(
+                "\nSource shown CUT (too large for one request): {}\n",
+                r.truncated.join(", ")
+            ));
         }
         let bad: Vec<String> = r
             .outcomes
@@ -668,9 +837,24 @@ fn render_rename_report(
         let sym = match e.kind {
             names::Kind::Class => e.owner.clone(),
             names::Kind::Local => format!("{}.{}{} {}", e.owner, e.name, e.desc, e.local),
-            _ => format!("{}.{}{}", e.owner, e.name, if e.kind == names::Kind::Method { e.desc.as_str() } else { "" }),
+            _ => format!(
+                "{}.{}{}",
+                e.owner,
+                e.name,
+                if e.kind == names::Kind::Method {
+                    e.desc.as_str()
+                } else {
+                    ""
+                }
+            ),
         };
-        s.push_str(&format!("| {:?} | `{sym}` | `{}` | {} | {} |\n", e.kind, e.new, e.origin, e.status.replace('|', "/")));
+        s.push_str(&format!(
+            "| {:?} | `{sym}` | `{}` | {} | {} |\n",
+            e.kind,
+            e.new,
+            e.origin,
+            e.status.replace('|', "/")
+        ));
     }
     s.push_str(
         "\nThe name map is the source of truth: edit any name in it (a name that differs from its \
@@ -716,10 +900,21 @@ pub fn cmd_ai_annotate(a: &AiAnnotateArgs) -> i32 {
     let budget = a.model.batch_tokens;
     let nreq: usize = files
         .iter()
-        .map(|f| annotate::windows(&util::read_text_lossy(&src.join(f)).unwrap_or_default(), budget).len())
+        .map(|f| {
+            annotate::windows(
+                &util::read_text_lossy(&src.join(f)).unwrap_or_default(),
+                budget,
+            )
+            .len()
+        })
         .sum();
     println!("   files: {}   requests: {nreq}", files.len());
-    if let Some(code) = gate("ai-annotate", "every source file of the tree", &cfg, &a.model) {
+    if let Some(code) = gate(
+        "ai-annotate",
+        "every source file of the tree",
+        &cfg,
+        &a.model,
+    ) {
         return code;
     }
     let live: Option<LiveModel> = if a.model.dry_run {
@@ -751,7 +946,13 @@ pub fn cmd_ai_annotate(a: &AiAnnotateArgs) -> i32 {
                 let rel = f.to_string_lossy();
                 let req = annotate::build_request(&rel, &text, w, total, reply_tokens);
                 let name = format!("{}.{}.txt", rel.replace(['/', '\\'], "_"), i + 1);
-                let _ = std::fs::write(pdir.join(name), format!("=== SYSTEM ===\n{}\n\n=== USER ===\n{}", req.system, req.messages[0].content));
+                let _ = std::fs::write(
+                    pdir.join(name),
+                    format!(
+                        "=== SYSTEM ===\n{}\n\n=== USER ===\n{}",
+                        req.system, req.messages[0].content
+                    ),
+                );
             }
         }
     }
@@ -765,7 +966,8 @@ pub fn cmd_ai_annotate(a: &AiAnnotateArgs) -> i32 {
             }
         };
         eprintln!("   ai-annotate: {}/{} {rel}", i + 1, files.len());
-        let (new_text, res) = annotate::annotate_file(model.get(), &rel, &text, budget, reply_tokens);
+        let (new_text, res) =
+            annotate::annotate_file(model.get(), &rel, &text, budget, reply_tokens);
         let dst = out.join(f);
         if let Some(p) = dst.parent() {
             let _ = std::fs::create_dir_all(p);
@@ -796,15 +998,24 @@ pub fn cmd_ai_annotate(a: &AiAnnotateArgs) -> i32 {
     );
     if let Some(m) = &live {
         let u = m.usage();
-        head.push_str(&format!("- tokens spent: {} in / {} out over {} API calls\n", u.input_tokens, u.output_tokens, u.calls));
+        head.push_str(&format!(
+            "- tokens spent: {} in / {} out over {} API calls\n",
+            u.input_tokens, u.output_tokens, u.calls
+        ));
     }
     if uncached > 0 {
-        head.push_str(&format!("- dry run: {uncached} files had no cached answer (prompts in `_ai-prompts/`)\n"));
+        head.push_str(&format!(
+            "- dry run: {uncached} files had no cached answer (prompts in `_ai-prompts/`)\n"
+        ));
     }
     head.push_str("- code lines are never changed: only whole comment lines are inserted\n\n");
     report.insert_str("# ai-annotate report\n\n".len(), &head);
     let _ = std::fs::write(out.join("ai-annotate-report.md"), report);
-    println!("   comments inserted: {docs} in {} files -> {}", files.len(), out.display());
+    println!(
+        "   comments inserted: {docs} in {} files -> {}",
+        files.len(),
+        out.display()
+    );
     println!("   report: {}", out.join("ai-annotate-report.md").display());
     if failed > 0 {
         1

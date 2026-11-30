@@ -71,7 +71,9 @@ pub fn find_freej2me_lr(explicit: Option<&str>, root: Option<&Path>) -> Option<P
         .unwrap_or_else(engines_root_default);
     [
         root.join("freej2me-lr.jar"),
-        root.join("freej2me-src").join("build").join("freej2me-lr.jar"),
+        root.join("freej2me-src")
+            .join("build")
+            .join("freej2me-lr.jar"),
     ]
     .into_iter()
     .find(|cand| cand.exists())
@@ -108,7 +110,10 @@ mod tests {
 
     #[test]
     fn auto_api_classpath_puts_midp_rt_before_freej2me() {
-        if std::env::var("ARLECCHINO_MIDP_RT").map(|v| !v.is_empty()).unwrap_or(false) {
+        if std::env::var("ARLECCHINO_MIDP_RT")
+            .map(|v| !v.is_empty())
+            .unwrap_or(false)
+        {
             return; // an explicit override would win over the engines root
         }
         let root = crate::util::make_temp_dir("arl_apicp_").unwrap();

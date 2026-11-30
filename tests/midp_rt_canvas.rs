@@ -42,10 +42,18 @@ fn build_midlet(work: &Path, rt_cp: &str, full: bool) -> Result<PathBuf, String>
     let cls_dir = work.join(format!("classes_{tag}"));
     std::fs::create_dir_all(&src_dir).map_err(|e| e.to_string())?;
     std::fs::create_dir_all(&cls_dir).map_err(|e| e.to_string())?;
-    let template = std::fs::read_to_string(common::fixtures_dir().join("canvassize").join("SizeMidlet.java"))
-        .map_err(|e| e.to_string())?;
+    let template = std::fs::read_to_string(
+        common::fixtures_dir()
+            .join("canvassize")
+            .join("SizeMidlet.java"),
+    )
+    .map_err(|e| e.to_string())?;
     let src = src_dir.join("SizeMidlet.java");
-    std::fs::write(&src, template.replace("@FULL@", if full { "true" } else { "false" })).map_err(|e| e.to_string())?;
+    std::fs::write(
+        &src,
+        template.replace("@FULL@", if full { "true" } else { "false" }),
+    )
+    .map_err(|e| e.to_string())?;
     common::run(
         &[
             common::javac(),
@@ -84,16 +92,31 @@ fn run(rt_cp: &str, jar: &Path, dir: &Path, size: (i64, i64)) -> Run {
         .arg("-cp")
         .arg(rt_cp)
         .arg("org.microemu.app.Headless")
-        .args(["--frames", "3", "--period-ms", "100", "--boot-wait-ms", "800"])
+        .args([
+            "--frames",
+            "3",
+            "--period-ms",
+            "100",
+            "--boot-wait-ms",
+            "800",
+        ])
         .arg("--frames-dir")
         .arg(&frames)
         .arg("--rms")
         .arg(&rms)
-        .args(["--resizableDevice", &size.0.to_string(), &size.1.to_string()])
+        .args([
+            "--resizableDevice",
+            &size.0.to_string(),
+            &size.1.to_string(),
+        ])
         .arg(jar)
         .output()
         .expect("spawn java");
-    assert!(out.status.success(), "midp-rt failed: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "midp-rt failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     Run {
         trace: std::fs::read_to_string(&trace).unwrap_or_default(),
         index: std::fs::read_to_string(frames.join("index.json")).unwrap_or_default(),
@@ -118,14 +141,38 @@ fn check_size(full: bool) {
     let work = common::workdir(if full { "canvas-full" } else { "canvas-normal" });
     let jar = build_midlet(&work, &rt_cp, full).expect("SizeMidlet builds");
     for size in [(240, 320), (128, 160)] {
-        let r = run(&rt_cp, &jar, &work.join(format!("{}x{}", size.0, size.1)), size);
+        let r = run(
+            &rt_cp,
+            &jar,
+            &work.join(format!("{}x{}", size.0, size.1)),
+            size,
+        );
         let normal = (size.0, size.1 - SOFT_KEYS);
         let want_after = if full { size } else { normal };
-        assert_eq!(seen(&r.trace, 1), Some(normal), "size before setFullScreenMode at {size:?}:\n{}", r.trace);
-        assert_eq!(seen(&r.trace, 2), Some(want_after), "size right after setFullScreenMode({full}) at {size:?}");
-        assert_eq!(seen(&r.trace, 0), Some(want_after), "size in paint() with setFullScreenMode({full}) at {size:?}");
+        assert_eq!(
+            seen(&r.trace, 1),
+            Some(normal),
+            "size before setFullScreenMode at {size:?}:\n{}",
+            r.trace
+        );
+        assert_eq!(
+            seen(&r.trace, 2),
+            Some(want_after),
+            "size right after setFullScreenMode({full}) at {size:?}"
+        );
+        assert_eq!(
+            seen(&r.trace, 0),
+            Some(want_after),
+            "size in paint() with setFullScreenMode({full}) at {size:?}"
+        );
         let dims = format!("\"width\": {}, \"height\": {},", size.0, size.1);
-        assert!(r.index.contains(&dims), "the frame is not {}x{}: {}", size.0, size.1, r.index);
+        assert!(
+            r.index.contains(&dims),
+            "the frame is not {}x{}: {}",
+            size.0,
+            size.1,
+            r.index
+        );
     }
     let _ = std::fs::remove_dir_all(&work);
 }

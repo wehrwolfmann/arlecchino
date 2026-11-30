@@ -47,7 +47,21 @@ fn decl_regexes() -> (Regex, Regex) {
     )
 }
 
-const NOT_A_DECL: &[&str] = &["if", "for", "while", "switch", "catch", "return", "new", "else", "synchronized", "throw", "do", "try", "case"];
+const NOT_A_DECL: &[&str] = &[
+    "if",
+    "for",
+    "while",
+    "switch",
+    "catch",
+    "return",
+    "new",
+    "else",
+    "synchronized",
+    "throw",
+    "do",
+    "try",
+    "case",
+];
 
 /// Is this line a class or method declaration header?
 pub fn is_declaration(line: &str) -> bool {
@@ -112,7 +126,12 @@ pub fn annotate_text(src: &str, docs: &[Doc]) -> (String, usize, Vec<String>) {
         while at > 0 && lines[at - 1].trim_start().starts_with('@') {
             at -= 1;
         }
-        let prev = lines[..at].iter().rev().find(|l| !l.trim().is_empty()).map(|l| l.trim_end()).unwrap_or("");
+        let prev = lines[..at]
+            .iter()
+            .rev()
+            .find(|l| !l.trim().is_empty())
+            .map(|l| l.trim_end())
+            .unwrap_or("");
         if prev.ends_with("*/") {
             rejected.push(format!("line {}: already has a comment", d.line));
             continue;
@@ -159,13 +178,22 @@ pub fn annotate_text(src: &str, docs: &[Doc]) -> (String, usize, Vec<String>) {
 /// Parse `{"docs": [...]}` (pure; unit-tested).
 pub fn parse_reply(reply: &str) -> Result<Vec<Doc>, String> {
     let v = extract_json(reply)?;
-    let arr = v.get("docs").and_then(|d| d.as_array()).ok_or("reply has no `docs` array")?;
+    let arr = v
+        .get("docs")
+        .and_then(|d| d.as_array())
+        .ok_or("reply has no `docs` array")?;
     let mut out = Vec::new();
     for d in arr {
-        let line = d.get("line").and_then(|l| l.as_u64().or_else(|| l.as_str().and_then(|s| s.parse().ok())));
+        let line = d.get("line").and_then(|l| {
+            l.as_u64()
+                .or_else(|| l.as_str().and_then(|s| s.parse().ok()))
+        });
         let text = d.get("text").and_then(|t| t.as_str());
         if let (Some(line), Some(text)) = (line, text) {
-            out.push(Doc { line: line as usize, text: text.to_string() });
+            out.push(Doc {
+                line: line as usize,
+                text: text.to_string(),
+            });
         }
     }
     Ok(out)
@@ -192,7 +220,13 @@ pub fn windows(src: &str, budget: usize) -> Vec<(usize, usize)> {
     out
 }
 
-pub fn build_request(rel: &str, src: &str, win: (usize, usize), total: usize, reply_tokens: u32) -> ChatRequest {
+pub fn build_request(
+    rel: &str,
+    src: &str,
+    win: (usize, usize),
+    total: usize,
+    reply_tokens: u32,
+) -> ChatRequest {
     let mut user = format!("FILE {rel} (lines {}-{} of {total})\n", win.0 + 1, win.1);
     for (i, l) in src.lines().enumerate().skip(win.0).take(win.1 - win.0) {
         user.push_str(&format!("{:>5}| {l}\n", i + 1));
@@ -205,7 +239,13 @@ pub fn build_request(rel: &str, src: &str, win: (usize, usize), total: usize, re
 }
 
 /// Annotate one file's text.
-pub fn annotate_file(model: &dyn ChatModel, rel: &str, src: &str, budget: usize, reply_tokens: u32) -> (String, FileResult) {
+pub fn annotate_file(
+    model: &dyn ChatModel,
+    rel: &str,
+    src: &str,
+    budget: usize,
+    reply_tokens: u32,
+) -> (String, FileResult) {
     let total = src.lines().count();
     let mut docs = Vec::new();
     let mut res = FileResult::default();
@@ -215,7 +255,8 @@ pub fn annotate_file(model: &dyn ChatModel, rel: &str, src: &str, budget: usize,
             Ok(ds) => {
                 for d in ds {
                     if d.line < w.0 + 1 || d.line > w.1 {
-                        res.rejected.push(format!("line {}: outside the window shown", d.line));
+                        res.rejected
+                            .push(format!("line {}: outside the window shown", d.line));
                     } else {
                         docs.push(d);
                     }
@@ -249,7 +290,9 @@ mod tests {
     fn declarations() {
         assert!(is_declaration("public class a extends Canvas {"));
         assert!(is_declaration("    protected void a(int n, String[] s) {"));
-        assert!(is_declaration("  static final int[] b(c x) throws Exception {"));
+        assert!(is_declaration(
+            "  static final int[] b(c x) throws Exception {"
+        ));
         assert!(!is_declaration("    if (x(1)) {"));
         assert!(!is_declaration("    foo(1);"));
         assert!(!is_declaration("    int x = y(2);"));
@@ -266,10 +309,22 @@ mod tests {
     fn inserts_only_comments() {
         let src = "class a {\n    @Override\n    public void b() {\n    }\n    /** old */\n    void c() {}\n}\n";
         let docs = vec![
-            Doc { line: 1, text: "Main game loop.".into() },
-            Doc { line: 3, text: "Draws a frame.".into() },
-            Doc { line: 6, text: "dup".into() },
-            Doc { line: 4, text: "not a decl".into() },
+            Doc {
+                line: 1,
+                text: "Main game loop.".into(),
+            },
+            Doc {
+                line: 3,
+                text: "Draws a frame.".into(),
+            },
+            Doc {
+                line: 6,
+                text: "dup".into(),
+            },
+            Doc {
+                line: 4,
+                text: "not a decl".into(),
+            },
         ];
         let (out, n, rej) = annotate_text(src, &docs);
         assert_eq!(n, 2);
@@ -280,7 +335,9 @@ mod tests {
 
     #[test]
     fn windows_cover_all_lines() {
-        let src: String = (0..100).map(|i| format!("line number {i} with some text\n")).collect();
+        let src: String = (0..100)
+            .map(|i| format!("line number {i} with some text\n"))
+            .collect();
         let w = windows(&src, 100);
         assert!(w.len() > 1);
         assert_eq!(w.first().unwrap().0, 0);

@@ -23,10 +23,10 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 pub const RUST_KEYWORDS: &[&str] = &[
-    "as", "async", "await", "box", "break", "const", "continue", "dyn", "else", "enum", "extern", "false", "fn",
-    "for", "gen", "if", "impl", "in", "let", "loop", "macro", "match", "mod", "move", "mut", "priv", "pub", "ref",
-    "return", "static", "struct", "trait", "true", "try", "type", "typeof", "unsafe", "unsized", "use", "virtual",
-    "where", "while", "yield",
+    "as", "async", "await", "box", "break", "const", "continue", "dyn", "else", "enum", "extern",
+    "false", "fn", "for", "gen", "if", "impl", "in", "let", "loop", "macro", "match", "mod",
+    "move", "mut", "priv", "pub", "ref", "return", "static", "struct", "trait", "true", "try",
+    "type", "typeof", "unsafe", "unsized", "use", "virtual", "where", "while", "yield",
 ];
 
 /// Keywords that cannot be written as raw identifiers.
@@ -35,10 +35,46 @@ const NOT_RAW: &[&str] = &["self", "Self", "super", "crate", "_"];
 /// Prelude and std names a translated module uses unqualified; a struct or module
 /// with one of these names would shadow it.
 const SHADOWING_TYPES: &[&str] = &[
-    "Default", "Option", "Some", "None", "Result", "Ok", "Err", "Vec", "Box", "String", "Clone", "Copy", "Send",
-    "Sync", "Sized", "Drop", "Fn", "FnMut", "FnOnce", "Iterator", "IntoIterator", "Extend", "ToString", "ToOwned",
-    "Into", "From", "TryFrom", "TryInto", "AsRef", "AsMut", "Eq", "PartialEq", "Ord", "PartialOrd", "Debug",
-    "Hash", "Unpin", "FromIterator", "DoubleEndedIterator", "ExactSizeIterator",
+    "Default",
+    "Option",
+    "Some",
+    "None",
+    "Result",
+    "Ok",
+    "Err",
+    "Vec",
+    "Box",
+    "String",
+    "Clone",
+    "Copy",
+    "Send",
+    "Sync",
+    "Sized",
+    "Drop",
+    "Fn",
+    "FnMut",
+    "FnOnce",
+    "Iterator",
+    "IntoIterator",
+    "Extend",
+    "ToString",
+    "ToOwned",
+    "Into",
+    "From",
+    "TryFrom",
+    "TryInto",
+    "AsRef",
+    "AsMut",
+    "Eq",
+    "PartialEq",
+    "Ord",
+    "PartialOrd",
+    "Debug",
+    "Hash",
+    "Unpin",
+    "FromIterator",
+    "DoubleEndedIterator",
+    "ExactSizeIterator",
 ];
 const SHADOWING_MODULES: &[&str] = &["std", "core", "alloc", "jrt", "proc_macro", "test"];
 
@@ -57,7 +93,10 @@ fn is_word_start(prev: Option<char>, c: char, next: Option<char>) -> bool {
 /// `frameCounter` → `frame_counter`, `HTTPServer` → `http_server`, `Outer$Inner`
 /// → `outer_inner`, `MAX_LIVES` → `max_lives`.
 pub fn snake_case(java: &str) -> String {
-    let chars: Vec<char> = java.chars().map(|c| if c == '$' { '_' } else { c }).collect();
+    let chars: Vec<char> = java
+        .chars()
+        .map(|c| if c == '$' { '_' } else { c })
+        .collect();
     let mut out = String::with_capacity(chars.len() + 4);
     for (i, &c) in chars.iter().enumerate() {
         let prev = if i == 0 { None } else { Some(chars[i - 1]) };
@@ -88,7 +127,11 @@ pub fn camel_case(java: &str) -> String {
 /// `maxLives` → `MAX_LIVES`.  A name with no letter at all gets an `S_` prefix, so
 /// that it can never equal a `snake_case` local (a `let` may not shadow a static).
 pub fn screaming_case(java: &str) -> String {
-    let s = if java.chars().any(|c| c.is_lowercase()) { snake_case(java) } else { java.replace('$', "_") };
+    let s = if java.chars().any(|c| c.is_lowercase()) {
+        snake_case(java)
+    } else {
+        java.replace('$', "_")
+    };
     let up = s.to_uppercase();
     if up.chars().any(|c| c.is_alphabetic()) {
         up
@@ -117,7 +160,9 @@ pub struct Scope {
 
 impl Scope {
     pub fn with_reserved(names: &[&str]) -> Self {
-        Scope { used: names.iter().map(|s| s.to_string()).collect() }
+        Scope {
+            used: names.iter().map(|s| s.to_string()).collect(),
+        }
     }
 
     /// Takes `base` (already cased), or `base_2`, `base_3`… if it is taken.
@@ -137,7 +182,10 @@ impl Scope {
 /// Module name for a class (simple name, `snake_case`).
 pub fn module_base(simple: &str) -> String {
     let s = snake_case(simple);
-    if SHADOWING_MODULES.contains(&s.as_str()) || RUST_KEYWORDS.contains(&s.as_str()) || NOT_RAW.contains(&s.as_str()) {
+    if SHADOWING_MODULES.contains(&s.as_str())
+        || RUST_KEYWORDS.contains(&s.as_str())
+        || NOT_RAW.contains(&s.as_str())
+    {
         format!("{s}_")
     } else {
         s
@@ -147,7 +195,10 @@ pub fn module_base(simple: &str) -> String {
 /// Struct name for a class (simple name, `CamelCase`).
 pub fn struct_base(simple: &str, reserved: &[&str]) -> String {
     let s = camel_case(simple);
-    if SHADOWING_TYPES.contains(&s.as_str()) || reserved.contains(&s.as_str()) || NOT_RAW.contains(&s.as_str()) {
+    if SHADOWING_TYPES.contains(&s.as_str())
+        || reserved.contains(&s.as_str())
+        || NOT_RAW.contains(&s.as_str())
+    {
         format!("{s}_")
     } else {
         s
@@ -229,7 +280,10 @@ fn tokenize(text: &str) -> Vec<Tok> {
             }
             let body: String = cs[start..j.min(cs.len())].iter().collect();
             let body = body.trim();
-            if let Some(w) = body.strip_prefix("was").filter(|w| w.starts_with(char::is_whitespace)) {
+            if let Some(w) = body
+                .strip_prefix("was")
+                .filter(|w| w.starts_with(char::is_whitespace))
+            {
                 out.push(Tok::Was(w.trim().to_string()));
             }
             i = j + 2;
@@ -259,8 +313,18 @@ fn tokenize(text: &str) -> Vec<Tok> {
 }
 
 const MODIFIERS: &[&str] = &[
-    "public", "protected", "private", "static", "final", "abstract", "native", "synchronized", "transient",
-    "volatile", "strictfp", "default",
+    "public",
+    "protected",
+    "private",
+    "static",
+    "final",
+    "abstract",
+    "native",
+    "synchronized",
+    "transient",
+    "volatile",
+    "strictfp",
+    "default",
 ];
 
 struct Parser {
@@ -403,11 +467,17 @@ impl Parser {
             }
             let start = self.pos;
             // constructor: Name ( ... )
-            if let (Some(Tok::Word(w)), Some(Tok::Punct('('))) = (self.toks.get(self.pos), self.toks.get(self.pos + 1)) {
+            if let (Some(Tok::Word(w)), Some(Tok::Punct('('))) =
+                (self.toks.get(self.pos), self.toks.get(self.pos + 1))
+            {
                 if *w == class.name {
                     self.next();
                     let params = self.params();
-                    class.methods.push(MapMethod { name: class.name.clone(), was: None, params });
+                    class.methods.push(MapMethod {
+                        name: class.name.clone(),
+                        was: None,
+                        params,
+                    });
                     if self.is_punct('{') {
                         self.skip_group();
                     } else {
@@ -496,7 +566,10 @@ impl Parser {
             Tok::Word(w) => w,
             _ => return None,
         };
-        let mut class = MapClass { name, ..Default::default() };
+        let mut class = MapClass {
+            name,
+            ..Default::default()
+        };
         while let Some(t) = self.peek() {
             match t {
                 Tok::Was(w) => {
@@ -522,7 +595,10 @@ impl Parser {
 /// Reads the class/field/method/parameter names of one `.map` file.  Semantic
 /// annotations, domains without a `was` marker and anything else are skipped.
 pub fn parse_map(text: &str) -> Vec<MapClass> {
-    let mut p = Parser { toks: tokenize(text), pos: 0 };
+    let mut p = Parser {
+        toks: tokenize(text),
+        pos: 0,
+    };
     let mut out = Vec::new();
     while p.peek().is_some() {
         if matches!(p.word(), Some("package" | "import")) {
@@ -605,11 +681,19 @@ impl NameMap {
         // 1. classes: original flat name for every map class
         let mut owner_of: Vec<Option<String>> = Vec::new();
         for m in &flat_list {
-            let key = m.was.clone().unwrap_or_else(|| m.name.clone()).replace('/', ".");
+            let key = m
+                .was
+                .clone()
+                .unwrap_or_else(|| m.name.clone())
+                .replace('/', ".");
             let found: Vec<&str> = if by_flat.contains_key(key.as_str()) {
                 vec![by_flat[key.as_str()].flat]
             } else {
-                input.iter().filter(|c| simple_of(c.flat) == key).map(|c| c.flat).collect()
+                input
+                    .iter()
+                    .filter(|c| simple_of(c.flat) == key)
+                    .map(|c| c.flat)
+                    .collect()
             };
             match found.as_slice() {
                 [one] => {
@@ -621,19 +705,27 @@ impl NameMap {
                 }
                 [] => {
                     if m.was.is_some() {
-                        nm.warnings.push(format!("class {} (was {key}): not in the input", m.name));
+                        nm.warnings
+                            .push(format!("class {} (was {key}): not in the input", m.name));
                     }
                     owner_of.push(None);
                 }
                 _ => {
-                    nm.warnings.push(format!("class {} (was {key}): ambiguous, {} candidates", m.name, found.len()));
+                    nm.warnings.push(format!(
+                        "class {} (was {key}): ambiguous, {} candidates",
+                        m.name,
+                        found.len()
+                    ));
                     owner_of.push(None);
                 }
             }
         }
         // reverse map: new simple class name -> original simple name, for parameter types
-        let reverse: HashMap<String, String> =
-            nm.classes.iter().map(|(orig, new)| (new.clone(), simple_of(orig).to_string())).collect();
+        let reverse: HashMap<String, String> = nm
+            .classes
+            .iter()
+            .map(|(orig, new)| (new.clone(), simple_of(orig).to_string()))
+            .collect();
         let original_type = |t: &str| -> String {
             let (base, dims) = strip_array(t);
             let s = simple_of(base);
@@ -645,41 +737,69 @@ impl NameMap {
             let Some(owner) = owner else { continue };
             let ic = by_flat[owner.as_str()];
             for f in &m.fields {
-                let cands: Vec<&(&str, &str)> = ic.fields.iter().filter(|(n, _)| *n == f.was).collect();
+                let cands: Vec<&(&str, &str)> =
+                    ic.fields.iter().filter(|(n, _)| *n == f.was).collect();
                 let pick = if cands.len() > 1 {
                     let want = original_type(&f.ty);
-                    cands.into_iter().filter(|(_, t)| simple_type(t) == want).collect::<Vec<_>>()
+                    cands
+                        .into_iter()
+                        .filter(|(_, t)| simple_type(t) == want)
+                        .collect::<Vec<_>>()
                 } else {
                     cands
                 };
                 match pick.as_slice() {
                     [(n, _)] => {
                         if f.name != *n {
-                            nm.fields.insert((owner.clone(), n.to_string()), f.name.clone());
+                            nm.fields
+                                .insert((owner.clone(), n.to_string()), f.name.clone());
                             nm.applied += 1;
                         }
                     }
-                    [] => nm.warnings.push(format!("field {}.{} (was {}): not in the input", m.name, f.name, f.was)),
-                    _ => nm.warnings.push(format!("field {}.{} (was {}): ambiguous", m.name, f.name, f.was)),
+                    [] => nm.warnings.push(format!(
+                        "field {}.{} (was {}): not in the input",
+                        m.name, f.name, f.was
+                    )),
+                    _ => nm.warnings.push(format!(
+                        "field {}.{} (was {}): ambiguous",
+                        m.name, f.name, f.was
+                    )),
                 }
             }
             for mm in &m.methods {
                 let old = mm.was.clone().unwrap_or_else(|| "<init>".to_string());
                 let want: Vec<String> = mm.params.iter().map(|(t, _)| original_type(t)).collect();
                 let hit = ic.methods.iter().find(|(n, ps)| {
-                    *n == old && ps.len() == want.len() && ps.iter().zip(&want).all(|(p, w)| simple_type(p) == *w)
+                    *n == old
+                        && ps.len() == want.len()
+                        && ps.iter().zip(&want).all(|(p, w)| simple_type(p) == *w)
                 });
                 let Some((n, ps)) = hit else {
-                    let what = if mm.was.is_some() { format!("method {}.{}", m.name, mm.name) } else { format!("constructor {}", m.name) };
-                    nm.warnings.push(format!("{what}({}) (was {old}): not in the input", want.join(", ")));
+                    let what = if mm.was.is_some() {
+                        format!("method {}.{}", m.name, mm.name)
+                    } else {
+                        format!("constructor {}", m.name)
+                    };
+                    nm.warnings.push(format!(
+                        "{what}({}) (was {old}): not in the input",
+                        want.join(", ")
+                    ));
                     continue;
                 };
                 let names = MethodNames {
-                    name: if mm.was.is_some() && mm.name != *n { Some(mm.name.clone()) } else { None },
+                    name: if mm.was.is_some() && mm.name != *n {
+                        Some(mm.name.clone())
+                    } else {
+                        None
+                    },
                     params: mm.params.iter().map(|(_, p)| p.clone()).collect(),
                 };
                 nm.applied += 1;
-                let key = (owner.clone(), n.to_string(), ps.iter().map(|p| simple_type(p)).collect());
+                let key = (
+                    owner.clone(),
+                    n.to_string(),
+                    ps.iter().map(|p| simple_type(p)).collect(),
+                );
                 nm.methods.insert(key, names);
             }
         }
@@ -692,12 +812,18 @@ impl NameMap {
     }
 
     pub fn field(&self, owner: &str, name: &str) -> Option<&str> {
-        self.fields.get(&(owner.to_string(), name.to_string())).map(String::as_str)
+        self.fields
+            .get(&(owner.to_string(), name.to_string()))
+            .map(String::as_str)
     }
 
     /// New names of a method, matched on the simple names of its parameter types.
     pub fn method(&self, owner: &str, name: &str, ptypes: &[String]) -> Option<&MethodNames> {
-        let key = (owner.to_string(), name.to_string(), ptypes.iter().map(|p| simple_type(p)).collect());
+        let key = (
+            owner.to_string(),
+            name.to_string(),
+            ptypes.iter().map(|p| simple_type(p)).collect(),
+        );
         self.methods.get(&key)
     }
 }
@@ -758,12 +884,25 @@ mod tests {
         assert_eq!(g.name, "GameEngine");
         assert_eq!(g.was.as_deref(), Some("af"));
         assert_eq!(g.fields.len(), 2);
-        assert_eq!(g.fields[0], MapField { name: "frameCounter".into(), was: "a".into(), ty: "int".into() });
+        assert_eq!(
+            g.fields[0],
+            MapField {
+                name: "frameCounter".into(),
+                was: "a".into(),
+                ty: "int".into()
+            }
+        );
         assert_eq!(g.methods.len(), 3);
         assert_eq!(g.methods[0].was, None);
         assert_eq!(g.methods[1].name, "draw");
-        assert_eq!(g.methods[1].params[0], ("Graphics".to_string(), "graphics".to_string()));
-        assert_eq!(g.methods[2].params[0], ("int".to_string(), "frame".to_string()));
+        assert_eq!(
+            g.methods[1].params[0],
+            ("Graphics".to_string(), "graphics".to_string())
+        );
+        assert_eq!(
+            g.methods[2].params[0],
+            ("int".to_string(), "frame".to_string())
+        );
 
         let input = [
             InputClass {
@@ -775,17 +914,27 @@ mod tests {
                     ("c", vec!["int", "long"]),
                 ],
             },
-            InputClass { flat: "Midlet", fields: vec![], methods: vec![] },
+            InputClass {
+                flat: "Midlet",
+                fields: vec![],
+                methods: vec![],
+            },
         ];
         let nm = NameMap::resolve(&m, &input);
         assert!(nm.warnings.is_empty(), "{:?}", nm.warnings);
         assert_eq!(nm.class("af"), Some("GameEngine"));
         assert_eq!(nm.field("af", "a"), Some("frameCounter"));
-        let ptypes = vec!["javax.microedition.lcdui.Graphics".to_string(), "int".into(), "int".into()];
+        let ptypes = vec![
+            "javax.microedition.lcdui.Graphics".to_string(),
+            "int".into(),
+            "int".into(),
+        ];
         let mn = nm.method("af", "a", &ptypes).unwrap();
         assert_eq!(mn.name.as_deref(), Some("draw"));
         assert_eq!(mn.params, vec!["graphics", "x", "y"]);
-        let ctor = nm.method("af", "<init>", &["int".to_string(), "int".to_string()]).unwrap();
+        let ctor = nm
+            .method("af", "<init>", &["int".to_string(), "int".to_string()])
+            .unwrap();
         assert_eq!(ctor.params, vec!["width", "height"]);
     }
 }

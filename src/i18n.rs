@@ -437,7 +437,11 @@ pub fn t(key: &str) -> &'static str {
         Lang::De => &*DE,
         Lang::En => &*EN,
     };
-    table.get(key).or_else(|| EN.get(key)).copied().unwrap_or("??")
+    table
+        .get(key)
+        .or_else(|| EN.get(key))
+        .copied()
+        .unwrap_or("??")
 }
 
 /// Translate + substitute positional `{0}`, `{1}`, … placeholders.
@@ -510,7 +514,10 @@ mod tests {
     fn tf_substitutes_positional() {
         let _g = guard();
         apply_pref(LangPref::Fixed(Lang::En));
-        assert_eq!(tf("jar_not_found", &["/x/y.jar"]), "jar not found: /x/y.jar");
+        assert_eq!(
+            tf("jar_not_found", &["/x/y.jar"]),
+            "jar not found: /x/y.jar"
+        );
     }
 
     #[test]
@@ -564,6 +571,10 @@ mod tests {
     #[test]
     fn settings_path_is_under_config_dir() {
         let p = settings_path();
-        assert!(p.ends_with(".config/arlecchino/settings.toml"), "{}", p.display());
+        assert!(
+            p.ends_with(".config/arlecchino/settings.toml"),
+            "{}",
+            p.display()
+        );
     }
 }

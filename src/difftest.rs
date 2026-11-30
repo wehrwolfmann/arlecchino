@@ -47,8 +47,11 @@ pub const DEFAULT_JACCARD_MARGIN: f64 = 0.15;
 pub const ENGINES: [&str; 2] = ["freej2me", "midp-rt"];
 /// Environment problems (engine jar / java not installed) are passed up so that
 /// the caller reports a SKIP rather than recording a behavioural failure.
-const ENV_ERROR_MARKERS: [&str; 3] =
-    ["freej2me-lr.jar not found", "java executable", "midp-rt.jar not found"];
+const ENV_ERROR_MARKERS: [&str; 3] = [
+    "freej2me-lr.jar not found",
+    "java executable",
+    "midp-rt.jar not found",
+];
 
 /// Files inside the RMS directory that are NOT game record stores
 /// (FreeJ2ME-plus puts its own per-game config next to them).
@@ -129,7 +132,11 @@ pub fn compare_sequences(hashes_a: &[String], hashes_b: &[String]) -> SeqCompari
     let order_a: Vec<&String> = ua.iter().filter(|h| shared.contains(*h)).collect();
     let order_b: Vec<&String> = ub.iter().filter(|h| shared.contains(*h)).collect();
     let n = hashes_a.len().min(hashes_b.len());
-    let matches = hashes_a.iter().zip(hashes_b.iter()).filter(|(x, y)| x == y).count();
+    let matches = hashes_a
+        .iter()
+        .zip(hashes_b.iter())
+        .filter(|(x, y)| x == y)
+        .count();
     SeqComparison {
         jaccard: if union.is_empty() {
             1.0
@@ -140,7 +147,11 @@ pub fn compare_sequences(hashes_a: &[String], hashes_b: &[String]) -> SeqCompari
         only_b: sb.difference(&sa).cloned().collect(),
         order_ok: order_a == order_b,
         max_shift,
-        frame_match_rate: if n == 0 { 1.0 } else { matches as f64 / n as f64 },
+        frame_match_rate: if n == 0 {
+            1.0
+        } else {
+            matches as f64 / n as f64
+        },
     }
 }
 
@@ -238,12 +249,20 @@ pub fn decide(
     }
     let new_exc: Vec<String> = rebuilt.exceptions.difference(&orig_exc).cloned().collect();
     if !new_exc.is_empty() {
-        reasons.push(format!("new exceptions in rebuilt stderr: {}", new_exc.join(", ")));
+        reasons.push(format!(
+            "new exceptions in rebuilt stderr: {}",
+            new_exc.join(", ")
+        ));
     }
     if !orig_a.exceptions.is_empty() {
         notes.push(format!(
             "original itself logs exceptions (ignored as baseline): {}",
-            orig_a.exceptions.iter().cloned().collect::<Vec<_>>().join(", ")
+            orig_a
+                .exceptions
+                .iter()
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(", ")
         ));
     }
 
@@ -428,7 +447,13 @@ fn fmt_ints(v: &[i64]) -> String {
     if v.is_empty() {
         "-".into()
     } else {
-        format!("[{}]", v.iter().map(|i| i.to_string()).collect::<Vec<_>>().join(", "))
+        format!(
+            "[{}]",
+            v.iter()
+                .map(|i| i.to_string())
+                .collect::<Vec<_>>()
+                .join(", ")
+        )
     }
 }
 
@@ -477,10 +502,16 @@ pub fn compare_cross_engine(
                 tb.len()
             ));
         }
-        let only_a: BTreeSet<String> =
-            run_a.exceptions.difference(&run_b.exceptions).cloned().collect();
-        let only_b: BTreeSet<String> =
-            run_b.exceptions.difference(&run_a.exceptions).cloned().collect();
+        let only_a: BTreeSet<String> = run_a
+            .exceptions
+            .difference(&run_b.exceptions)
+            .cloned()
+            .collect();
+        let only_b: BTreeSet<String> = run_b
+            .exceptions
+            .difference(&run_a.exceptions)
+            .cloned()
+            .collect();
         if !only_a.is_empty() || !only_b.is_empty() {
             reasons.push(format!(
                 "exceptions logged by only one engine: {}: {}, {}: {}",
@@ -494,7 +525,11 @@ pub fn compare_cross_engine(
         let sa = rms_store_names(run_a);
         let sb = rms_store_names(run_b);
         if sa.is_empty() != sb.is_empty() {
-            let (wrote, silent) = if !sa.is_empty() { (run_a, run_b) } else { (run_b, run_a) };
+            let (wrote, silent) = if !sa.is_empty() {
+                (run_a, run_b)
+            } else {
+                (run_b, run_a)
+            };
             reasons.push(format!(
                 "RMS activity differs: {} wrote record stores, {} wrote none",
                 wrote.label, silent.label
@@ -543,10 +578,8 @@ pub fn scan_stderr(path: &Path) -> BTreeSet<String> {
         Ok(t) => t,
         Err(_) => return BTreeSet::new(),
     };
-    let re = Regex::new(
-        r"\b((?:[A-Za-z_$][\w$]*\.)*[A-Za-z_$][\w$]*(?:Exception|Error))\b",
-    )
-    .unwrap();
+    let re =
+        Regex::new(r"\b((?:[A-Za-z_$][\w$]*\.)*[A-Za-z_$][\w$]*(?:Exception|Error))\b").unwrap();
     re.captures_iter(&text)
         .map(|c| c[1].rsplit('.').next().unwrap_or("").to_string())
         .collect()
@@ -621,8 +654,22 @@ pub fn calibrate(
 ) -> Result<(SeqComparison, RunSummary, RunSummary), String> {
     std::fs::create_dir_all(out_root).map_err(|e| e.to_string())?;
     let jar = fixed_clock_jar(jar, out_root, fixed_clock);
-    let a = summarize_run(&jar, &out_root.join("calib_a"), "calib_a", inputs, engine, opts)?;
-    let b = summarize_run(&jar, &out_root.join("calib_b"), "calib_b", inputs, engine, opts)?;
+    let a = summarize_run(
+        &jar,
+        &out_root.join("calib_a"),
+        "calib_a",
+        inputs,
+        engine,
+        opts,
+    )?;
+    let b = summarize_run(
+        &jar,
+        &out_root.join("calib_b"),
+        "calib_b",
+        inputs,
+        engine,
+        opts,
+    )?;
     let cmp = compare_sequences(&a.hashes, &b.hashes);
     Ok((cmp, a, b))
 }
@@ -645,15 +692,41 @@ pub fn difftest(
     std::fs::create_dir_all(out_root).map_err(|e| e.to_string())?;
     let orig_jar = fixed_clock_jar(orig_jar, &out_root.join("_fc_orig"), fixed_clock);
     let rebuilt_jar = fixed_clock_jar(rebuilt_jar, &out_root.join("_fc_rebuilt"), fixed_clock);
-    let orig_a = summarize_run(&orig_jar, &out_root.join("orig_a"), "orig_a", inputs, engine, opts)?;
+    let orig_a = summarize_run(
+        &orig_jar,
+        &out_root.join("orig_a"),
+        "orig_a",
+        inputs,
+        engine,
+        opts,
+    )?;
     let orig_b = if with_baseline {
-        Some(summarize_run(&orig_jar, &out_root.join("orig_b"), "orig_b", inputs, engine, opts)?)
+        Some(summarize_run(
+            &orig_jar,
+            &out_root.join("orig_b"),
+            "orig_b",
+            inputs,
+            engine,
+            opts,
+        )?)
     } else {
         None
     };
-    let rebuilt =
-        summarize_run(&rebuilt_jar, &out_root.join("rebuilt"), "rebuilt", inputs, engine, opts)?;
-    let verdict = decide(&orig_a, orig_b.as_ref(), &rebuilt, shift_tol, jaccard_margin);
+    let rebuilt = summarize_run(
+        &rebuilt_jar,
+        &out_root.join("rebuilt"),
+        "rebuilt",
+        inputs,
+        engine,
+        opts,
+    )?;
+    let verdict = decide(
+        &orig_a,
+        orig_b.as_ref(),
+        &rebuilt,
+        shift_tol,
+        jaccard_margin,
+    );
     write_reports(
         out_root,
         &orig_jar,
@@ -680,8 +753,22 @@ pub fn cross_engine(
 ) -> Result<(CrossEngineComparison, RunSummary, RunSummary), String> {
     std::fs::create_dir_all(out_root).map_err(|e| e.to_string())?;
     let jar = fixed_clock_jar(jar, out_root, fixed_clock);
-    let a = summarize_run(&jar, &out_root.join(engines.0), engines.0, inputs, engines.0, opts)?;
-    let b = summarize_run(&jar, &out_root.join(engines.1), engines.1, inputs, engines.1, opts)?;
+    let a = summarize_run(
+        &jar,
+        &out_root.join(engines.0),
+        engines.0,
+        inputs,
+        engines.0,
+        opts,
+    )?;
+    let b = summarize_run(
+        &jar,
+        &out_root.join(engines.1),
+        engines.1,
+        inputs,
+        engines.1,
+        opts,
+    )?;
     let cmp = compare_cross_engine(&a, &b, state_tol);
     write_cross_reports(out_root, &jar, &a, &b, &cmp);
     Ok((cmp, a, b))
@@ -738,7 +825,10 @@ pub fn render_report(
         format!("- rebuilt:  `{}`", rebuilt_jar.display()),
         format!("- engine:   `{engine}`"),
         String::new(),
-        format!("## VERDICT: {}", if verdict.passed { "PASS" } else { "FAIL" }),
+        format!(
+            "## VERDICT: {}",
+            if verdict.passed { "PASS" } else { "FAIL" }
+        ),
         String::new(),
     ];
     for r in &verdict.reasons {
@@ -774,14 +864,22 @@ pub fn render_report(
             }
         ));
     }
-    lines.extend(seq_block("Noise baseline (orig vs orig)", verdict.baseline.as_ref()));
+    lines.extend(seq_block(
+        "Noise baseline (orig vs orig)",
+        verdict.baseline.as_ref(),
+    ));
     lines.extend(seq_block("Orig vs rebuilt", Some(&verdict.cross)));
     lines.join("\n") + "\n"
 }
 
 fn seq_block(title: &str, c: Option<&SeqComparison>) -> Vec<String> {
     match c {
-        None => vec![String::new(), format!("## {title}"), String::new(), "(skipped)".into()],
+        None => vec![
+            String::new(),
+            format!("## {title}"),
+            String::new(),
+            "(skipped)".into(),
+        ],
         Some(c) => vec![
             String::new(),
             format!("## {title}"),
@@ -800,7 +898,10 @@ fn seq_block(title: &str, c: Option<&SeqComparison>) -> Vec<String> {
                 if c.order_ok { "same" } else { "DIFFERS" }
             ),
             format!("- max timing shift: {} frame(s)", c.max_shift),
-            format!("- frame-by-frame match (info): {}", pct0(c.frame_match_rate)),
+            format!(
+                "- frame-by-frame match (info): {}",
+                pct0(c.frame_match_rate)
+            ),
         ],
     }
 }
@@ -818,7 +919,15 @@ fn write_reports(
 ) {
     let _ = std::fs::write(
         out_root.join("difftest_report.md"),
-        render_report(orig_jar, rebuilt_jar, orig_a, orig_b, rebuilt, verdict, engine),
+        render_report(
+            orig_jar,
+            rebuilt_jar,
+            orig_a,
+            orig_b,
+            rebuilt,
+            verdict,
+            engine,
+        ),
     );
     let mut runs = vec![run_json(orig_a)];
     if let Some(b) = orig_b {
@@ -932,7 +1041,11 @@ fn write_cross_reports(
 /// Build a RUNNABLE rebuilt jar: manifest and resources from `src_jar`,
 /// `.class` files from `classes_dir` (the round-trip `merged/_classes`, which is complete:
 /// classes that are still broken are seeded there with the original bytecode).
-pub fn pack_rebuilt_jar(src_jar: &Path, classes_dir: &Path, out_jar: &Path) -> Result<PathBuf, String> {
+pub fn pack_rebuilt_jar(
+    src_jar: &Path,
+    classes_dir: &Path,
+    out_jar: &Path,
+) -> Result<PathBuf, String> {
     if let Some(p) = out_jar.parent() {
         std::fs::create_dir_all(p).map_err(|e| e.to_string())?;
     }
@@ -985,7 +1098,10 @@ mod tests {
         );
         assert!(collapse_states(&[]).is_empty());
         let hs = h(&["splash", "splash", "menu", "blinkA", "blinkB", "blinkA"]);
-        assert_eq!(unique_in_order(&hs), h(&["splash", "menu", "blinkA", "blinkB"]));
+        assert_eq!(
+            unique_in_order(&hs),
+            h(&["splash", "menu", "blinkA", "blinkB"])
+        );
         assert_eq!(first_seen(&hs).get("blinkB"), Some(&4));
     }
 

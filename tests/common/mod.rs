@@ -24,11 +24,15 @@ pub fn skip(reason: &str) {
 }
 
 pub fn fixtures_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures")
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("fixtures")
 }
 
 pub fn golden_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("golden")
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("golden")
 }
 
 /// A fresh, uniquely named scratch directory for one test.
@@ -71,7 +75,15 @@ pub fn run(argv: &[String], what: &str) -> Result<String, String> {
         return Err(format!("{what} could not start: {e}"));
     }
     if !r.success() {
-        let tail: String = r.stderr.chars().rev().take(800).collect::<String>().chars().rev().collect();
+        let tail: String = r
+            .stderr
+            .chars()
+            .rev()
+            .take(800)
+            .collect::<String>()
+            .chars()
+            .rev()
+            .collect();
         return Err(format!("{what} failed (rc={:?}):\n{tail}", r.status));
     }
     Ok(r.stdout)
@@ -113,7 +125,10 @@ pub fn compile_source_isolated(src_text: &str, rel: &str, api_cp: &Path, tmp: &P
 // ── jar helpers ──────────────────────────────────────────────────────────────
 
 pub fn jar_entries(jar: &Path) -> BTreeSet<String> {
-    util::zip_namelist(jar).unwrap_or_default().into_iter().collect()
+    util::zip_namelist(jar)
+        .unwrap_or_default()
+        .into_iter()
+        .collect()
 }
 
 pub fn jar_manifest(jar: &Path) -> String {
@@ -145,7 +160,11 @@ pub fn pack_jar(dir: &Path, out: &Path, manifest: Option<&str>) {
         if p.extension().and_then(|e| e.to_str()) != Some("class") {
             continue;
         }
-        let rel = p.strip_prefix(dir).unwrap().to_string_lossy().replace('\\', "/");
+        let rel = p
+            .strip_prefix(dir)
+            .unwrap()
+            .to_string_lossy()
+            .replace('\\', "/");
         z.start_file(rel, o).unwrap();
         z.write_all(&std::fs::read(&p).unwrap()).unwrap();
     }
@@ -155,7 +174,13 @@ pub fn pack_jar(dir: &Path, out: &Path, manifest: Option<&str>) {
 /// Compile every `*.java` under `src` into `dst`, optionally against `cp`.
 pub fn javac_dir(src: &Path, dst: &Path, cp: Option<&str>, what: &str) -> Result<(), String> {
     std::fs::create_dir_all(dst).map_err(|e| e.to_string())?;
-    let mut argv = vec![javac(), "-d".into(), s(dst), "-encoding".into(), "utf-8".into()];
+    let mut argv = vec![
+        javac(),
+        "-d".into(),
+        s(dst),
+        "-encoding".into(),
+        "utf-8".into(),
+    ];
     if let Some(c) = cp {
         argv.push("-cp".into());
         argv.push(c.to_string());
@@ -180,7 +205,10 @@ fn build_asm_helper(src: &Path, dst: &Path, asm_cp: &str) -> Result<PathBuf, Str
         s(dst),
         s(src),
     ];
-    run(&argv, &format!("javac ({})", src.file_name().unwrap().to_string_lossy()))?;
+    run(
+        &argv,
+        &format!("javac ({})", src.file_name().unwrap().to_string_lossy()),
+    )?;
     Ok(dst.to_path_buf())
 }
 
@@ -237,18 +265,33 @@ pub fn build_midp_abi_stub(work: &Path) -> Result<PathBuf, String> {
 /// ASM (`SynthObfuscator`), producing the synthetic obfuscated jar.
 pub fn build_synth_jar(work: &Path) -> Result<SynthJar, String> {
     let asm = need_java_and_asm()?;
-    let asm_cp = asm.iter().map(|j| s(j)).collect::<Vec<_>>().join(util::PATHSEP);
+    let asm_cp = asm
+        .iter()
+        .map(|j| s(j))
+        .collect::<Vec<_>>()
+        .join(util::PATHSEP);
 
     let fix = fixtures_dir().join("synthjar");
     let classes = work.join("classes");
     javac_dir(&fix.join("src"), &classes, None, "javac (synth sources)")?;
 
-    let helper = build_asm_helper(&fix.join("SynthObfuscator.java"), &work.join("helper"), &asm_cp)?;
+    let helper = build_asm_helper(
+        &fix.join("SynthObfuscator.java"),
+        &work.join("helper"),
+        &asm_cp,
+    )?;
 
     let out_jar = work.join("synth_obf.jar");
     let run_cp = format!("{asm_cp}{}{}", util::PATHSEP, s(&helper));
     run(
-        &[java(), "-cp".into(), run_cp, "SynthObfuscator".into(), s(&classes), s(&out_jar)],
+        &[
+            java(),
+            "-cp".into(),
+            run_cp,
+            "SynthObfuscator".into(),
+            s(&classes),
+            s(&out_jar),
+        ],
         "SynthObfuscator",
     )?;
     if !out_jar.exists() {
@@ -256,7 +299,11 @@ pub fn build_synth_jar(work: &Path) -> Result<SynthJar, String> {
     }
 
     let midp_stub = build_midp_abi_stub(work)?;
-    Ok(SynthJar { jar: out_jar, classes_dir: classes, midp_stub })
+    Ok(SynthJar {
+        jar: out_jar,
+        classes_dir: classes,
+        midp_stub,
+    })
 }
 
 // ── the cross-package (flatten) fixture ──────────────────────────────────────
@@ -268,17 +315,37 @@ pub fn build_flatten_jar(work: &Path) -> Result<PathBuf, String> {
     if !rename::available(None) {
         return Err("ASM member-renamer helper not compiled (run `arlecchino setup`)".into());
     }
-    let asm_cp = asm.iter().map(|j| s(j)).collect::<Vec<_>>().join(util::PATHSEP);
+    let asm_cp = asm
+        .iter()
+        .map(|j| s(j))
+        .collect::<Vec<_>>()
+        .join(util::PATHSEP);
 
     let fix = fixtures_dir().join("flatten");
     let classes = work.join("fclasses");
-    javac_dir(&fix.join("src"), &classes, None, "javac (flatten fixture src)")?;
+    javac_dir(
+        &fix.join("src"),
+        &classes,
+        None,
+        "javac (flatten fixture src)",
+    )?;
 
-    let helper = build_asm_helper(&fix.join("FlattenFixture.java"), &work.join("fhelper"), &asm_cp)?;
+    let helper = build_asm_helper(
+        &fix.join("FlattenFixture.java"),
+        &work.join("fhelper"),
+        &asm_cp,
+    )?;
     let out_jar = work.join("xpkg.jar");
     let run_cp = format!("{asm_cp}{}{}", util::PATHSEP, s(&helper));
     run(
-        &[java(), "-cp".into(), run_cp, "FlattenFixture".into(), s(&classes), s(&out_jar)],
+        &[
+            java(),
+            "-cp".into(),
+            run_cp,
+            "FlattenFixture".into(),
+            s(&classes),
+            s(&out_jar),
+        ],
         "FlattenFixture",
     )?;
     if !out_jar.exists() {
@@ -330,20 +397,28 @@ fn build_synth_midlet_impl(work: &Path, color: u32, looping: bool) -> Result<Pat
         return Err("javac not on PATH".into());
     }
     let stub = full_midp_stub(work)?;
-    let tag = format!("{:06x}{}", color & 0xFF_FFFF, if looping { "_loop" } else { "" });
+    let tag = format!(
+        "{:06x}{}",
+        color & 0xFF_FFFF,
+        if looping { "_loop" } else { "" }
+    );
     let src_dir = work.join(format!("midlet_src_{tag}"));
     let cls_dir = work.join(format!("midlet_classes_{tag}"));
     std::fs::create_dir_all(&src_dir).map_err(|e| e.to_string())?;
     std::fs::create_dir_all(&cls_dir).map_err(|e| e.to_string())?;
 
-    let template = std::fs::read_to_string(fixtures_dir().join("synthjar").join("midlet").join("SynthMidlet.java"))
-        .map_err(|e| e.to_string())?;
+    let template = std::fs::read_to_string(
+        fixtures_dir()
+            .join("synthjar")
+            .join("midlet")
+            .join("SynthMidlet.java"),
+    )
+    .map_err(|e| e.to_string())?;
     let src = src_dir.join("SynthMidlet.java");
     let text = template
         .replace("@COLOR@", &format!("{:06X}", color & 0xFF_FFFF))
         .replace("@LOOP@", if looping { "true" } else { "false" });
-    std::fs::write(&src, text)
-        .map_err(|e| e.to_string())?;
+    std::fs::write(&src, text).map_err(|e| e.to_string())?;
 
     run(
         &[
@@ -421,8 +496,11 @@ fn build_midp_rt(work: &Path, asm: &Path) -> Result<PathBuf, String> {
     }
     srcs.sort();
     let list = work.join("midp-rt-sources.txt");
-    std::fs::write(&list, srcs.iter().map(|p| s(p)).collect::<Vec<_>>().join("\n"))
-        .map_err(|e| e.to_string())?;
+    std::fs::write(
+        &list,
+        srcs.iter().map(|p| s(p)).collect::<Vec<_>>().join("\n"),
+    )
+    .map_err(|e| e.to_string())?;
     run(
         &[
             javac(),

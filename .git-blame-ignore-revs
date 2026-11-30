@@ -1,0 +1,5 @@
+# Formatting-only commits: `git blame` skips them
+# (git config blame.ignoreRevsFile .git-blame-ignore-revs; GitHub reads it itself).
+
+# Format the whole tree with cargo fmt
+f0b12442e5cbce4430cd38422cfe474d042bead1
