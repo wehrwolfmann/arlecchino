@@ -742,7 +742,7 @@ Die Engine-Konfiguration ist TOML/JSON. Reihenfolge der Auswahl: `--config PATH`
 
 ## Mitwirken
 
-Beiträge werden unter dem [Contributor License Agreement](CLA.md) angenommen.
+Beiträge stehen wie das Projekt unter der Apache License 2.0.
 Wie du eine Änderung vorschlägst, steht in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Lizenz
