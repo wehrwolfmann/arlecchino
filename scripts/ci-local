@@ -1,0 +1,436 @@
+#!/usr/bin/env bash
+# Run the Linux jobs of .github/workflows/ci.yml (Formatting, and Build and
+# test) locally, in clean podman containers, before you push.
+#
+# WHY. The first CI run (28.11.2026) failed on Linux while `cargo test` was
+# green on the developer's machine: the runner's default JDK was 25, the
+# bundled ASM 9.8 cannot read class files of version 69, and the local JDK
+# was 17. A clean container that looks like the runner shows such
+# differences before the push.
+#
+# What it does for a job that runs on `ubuntu-*`, in a fresh
+# `podman run --rm` of the matching Ubuntu image:
+#   * reads the job from ci.yml (top-level `env:`, every step) and runs each
+#     `run:` step VERBATIM, the way GitHub does
+#     (`bash --noprofile --norc -eo pipefail`), as an unprivileged user with
+#     passwordless sudo, HOME=/home/runner, CI=true, GITHUB_ENV/GITHUB_PATH;
+#   * stands in for what the runner image has preinstalled: build-essential,
+#     git, curl, sudo, fontconfig; Rust stable through rustup; and Temurin
+#     $CI_LOCAL_DEFAULT_JAVA (25, the runner's default JDK) on PATH;
+#   * stands in for the actions the workflow uses:
+#       actions/checkout     the tree is mounted read-only; the files git
+#                            knows about (tracked, plus untracked files that
+#                            are not ignored — so uncommitted edits count) are
+#                            copied into a fresh writable workspace each run;
+#       actions/setup-java   Temurin of the `java-version` the step names
+#                            (downloaded from api.adoptium.net once, cached);
+#       Swatinem/rust-cache  target/ and CARGO_HOME live on disk in
+#                            CI_LOCAL_DIR (default ~/build/ci-local-arlecchino;
+#                            not /tmp, which may be RAM), so a second run is
+#                            incremental.
+#     Any other `uses:`, step key or `with:` key stops the script: teach it
+#     here instead of letting the local run silently differ from GitHub.
+# Jobs on windows-* or macos-* runners cannot be reproduced here: they are
+# listed as "GitHub only" and not run.
+#
+# ubuntu-latest is Ubuntu 26.04 since November 2026
+# (actions/runner-images#14748; the 28.11.2026 run log says
+# "Image: ubuntu-26.04"). Override with CI_LOCAL_UBUNTU_LATEST=ubuntu:24.04.
+#
+# Usage:
+#   scripts/ci-local                 # every job (= --job all)
+#   scripts/ci-local --job linux     # one job, by its id in ci.yml
+#   scripts/ci-local --jobs 8        # cargo jobs (default 4, as a GitHub runner)
+#   scripts/ci-local --list          # jobs and steps as read from ci.yml
+#   scripts/ci-local --clean         # remove CI_LOCAL_DIR
+#
+# Runs with nice 19 / ionice idle. Exit code: 0 — every local job green,
+# 1 — a job failed, 2 — usage, podman or workflow problem.
+
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+WORKFLOW="$ROOT/.github/workflows/ci.yml"
+STATE="${CI_LOCAL_DIR:-$HOME/build/ci-local-arlecchino}"
+DEFAULT_JAVA="${CI_LOCAL_DEFAULT_JAVA:-25}"
+UBUNTU_LATEST="${CI_LOCAL_UBUNTU_LATEST:-ubuntu:26.04}"
+JOBS=4
+
+die() { echo "ci-local: $*" >&2; exit 2; }
+usage() { awk 'NR > 1 && !/^#/ { exit } NR > 1' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+
+job_arg=all list=0 clean=0
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --job) job_arg="${2:-}"; shift 2 || usage ;;
+        --job=*) job_arg="${1#*=}"; shift ;;
+        --jobs) JOBS="${2:-}"; shift 2 || usage ;;
+        --list) list=1; shift ;;
+        --clean) clean=1; shift ;;
+        -h|--help) usage ;;
+        *) echo "ci-local: unknown argument: $1" >&2; usage ;;
+    esac
+done
+[[ $JOBS =~ ^[1-9][0-9]*$ ]] || die "--jobs needs a number, got: $JOBS"
+
+if [ "$clean" = 1 ]; then
+    [ -d "$STATE" ] || { echo "nothing to clean: $STATE"; exit 0; }
+    # Files made by the container's root (apt's cache) need the user namespace.
+    podman unshare rm -rf -- "$STATE"
+    echo "removed $STATE"
+    exit 0
+fi
+[ -f "$WORKFLOW" ] || die "no workflow: $WORKFLOW"
+
+# ---------------------------------------------------------------------------
+# Reading ci.yml: a small reader of the layout the workflow uses (top-level
+# env, jobs at two spaces, steps with `run: |` blocks and `with:` maps).
+# Output in $WORK: `env` (KEY=value), `jobs` (ids in order) and per job
+# <id>/info (name, runs-on, matrix.os), <id>/NN.meta (kind, name, working
+# directory, action), <id>/NN.sh (the run text), <id>/NN.with (key=value).
+# Anything it does not understand is an error, not a guess.
+WORK="$STATE/.parsed"
+rm -rf "$WORK"; mkdir -p "$WORK"
+awk -v out="$WORK" '
+function indent(s) { match(s, /^ */); return RLENGTH }
+function unq(s) { if (s ~ /^".*"$/ || s ~ /^\x27.*\x27$/) s = substr(s, 2, length(s) - 2); return s }
+function strip(s) { sub(/^ +/, "", s); sub(/ +#.*$/, "", s); sub(/ +$/, "", s); return unq(s) }
+function fail(msg) { print "ci.yml line " NR ": " msg > "/dev/stderr"; bad = 1; exit 2 }
+function f(name) { return out "/" job "/" name }
+function stepf(ext) { return f(sprintf("%02d", n) "." ext) }
+function close_step() { if (n) { printf "%s\t%s\t%s\t%s\n", kind, sname, wd, uses > stepf("meta"); close(stepf("meta")) } }
+function close_job() { if (job != "") { close_step(); printf "%s\t%s\t%s\n", jname, runs_on, mos > f("info"); close(f("info")) } }
+function flush_run() { printf "%s", run_buf > stepf("sh"); close(stepf("sh")); in_run = 0; run_buf = "" }
+{
+    line = $0
+    if (in_run) {
+        if (line ~ /^ *$/) { if (run_base >= 0) run_buf = run_buf "\n"; next }
+        if (indent(line) >= run_min) {
+            if (run_base < 0) run_base = indent(line)
+            run_buf = run_buf substr(line, run_base + 1) "\n"; next
+        }
+        flush_run()
+    }
+    if (line ~ /^ *#/ || line ~ /^ *$/) next
+    ind = indent(line)
+    if (ind == 0) { close_job(); job = ""; section = line; sub(/:.*/, "", section); next }
+    if (section == "env" && ind == 2) {
+        k = line; sub(/:.*/, "", k); k = strip(k); v = line; sub(/^[^:]*:/, "", v)
+        printf "%s=%s\n", k, strip(v) > (out "/env"); next
+    }
+    if (section != "jobs") next
+    if (ind == 2) {
+        close_job()
+        job = strip(line); sub(/:$/, "", job); n = 0; jname = job; runs_on = ""; mos = ""
+        block = ""; system("mkdir -p \"" out "/" job "\""); print job > (out "/jobs"); next
+    }
+    if (ind == 4) {
+        key = strip(line); sub(/:.*/, "", key); val = line; sub(/^[^:]*:/, "", val); val = strip(val)
+        block = key
+        if (key == "name") jname = val
+        else if (key == "runs-on") runs_on = val
+        else if (key != "steps" && key != "strategy") fail("job key \"" key "\" is not supported by ci-local: teach it")
+        next
+    }
+    if (block == "strategy") {
+        body = strip(line)
+        if (body ~ /^os: *\[/) { sub(/^os: *\[/, "", body); sub(/\].*$/, "", body); gsub(/[ "\x27]/, "", body); mos = body }
+        else if (body !~ /^(matrix|fail-fast):/) fail("strategy key \"" body "\" is not supported by ci-local: teach it")
+        next
+    }
+    if (block != "steps") fail("unexpected line")
+    if (in_with && ind > with_indent) {
+        k = line; sub(/:.*/, "", k); k = strip(k); v = line; sub(/^[^:]*:/, "", v)
+        printf "%s=%s\n", k, strip(v) > stepf("with"); next
+    }
+    in_with = 0
+    body = line
+    if (body ~ /^ *- /) {
+        close_step(); n++; kind = ""; sname = "-"; wd = "."; uses = "-"
+        step_indent = ind; sub(/^ *- /, "", body); prop_indent = ind + 2
+    } else prop_indent = ind
+    if (prop_indent != step_indent + 2) fail("unexpected indentation in a step")
+    key = body; sub(/:.*/, "", key); key = strip(key); val = body; sub(/^[^:]*:/, "", val)
+    if (key == "run") {
+        kind = "run"; sub(/^ +/, "", val); sub(/ +$/, "", val)
+        if (val == "|") { in_run = 1; run_base = -1; run_min = prop_indent + 1 }
+        else { print val > stepf("sh"); close(stepf("sh")) }
+        next
+    }
+    val = strip(val)
+    if (key == "name") sname = val
+    else if (key == "uses") { uses = val; kind = "uses" }
+    else if (key == "working-directory") wd = val
+    else if (key == "shell") { if (val != "bash") fail("shell \"" val "\" is not supported by ci-local") }
+    else if (key == "with") { in_with = 1; with_indent = prop_indent; printf "" > stepf("with") }
+    else fail("step key \"" key "\" is not supported by ci-local: teach it")
+}
+END {
+    if (bad) exit 2
+    if (in_run) flush_run()
+    close_job()
+}' "$WORKFLOW" || die "could not read $WORKFLOW"
+[ -s "$WORK/jobs" ] || die "no jobs in $WORKFLOW"
+
+# The steps the stand-ins can honour; everything else is an error.
+check_job() {
+    local job=$1 m kind name wd uses w k
+    for m in "$WORK/$job"/*.meta; do
+        [ -e "$m" ] || die "job $job has no steps"
+        IFS=$'\t' read -r kind name wd uses < "$m"
+        w="${m%.meta}.with"
+        case "$kind" in
+            run)
+                [ -s "${m%.meta}.sh" ] || die "job $job, step \"$name\": empty run"
+                if grep -q '\${{' "${m%.meta}.sh"; then die "job $job, step \"$name\": \${{ }} expressions are not supported by ci-local: teach it"; fi
+                ;;
+            uses)
+                case "$uses" in
+                    actions/checkout@*) allowed="persist-credentials fetch-depth" ;;
+                    actions/setup-java@*) allowed="distribution java-version" ;;
+                    Swatinem/rust-cache@*) allowed="" ;;
+                    *) die "job $job uses $uses, which ci-local does not know: teach it" ;;
+                esac
+                if [ -f "$w" ]; then
+                    while IFS='=' read -r k _; do
+                        [[ " $allowed " == *" $k "* ]] || die "job $job: \"with: $k\" of ${uses%@*} is not supported by ci-local: teach it"
+                    done < "$w"
+                fi
+                if [[ $uses == actions/setup-java@* ]]; then
+                    [ "$(sed -n 's/^distribution=//p' "$w" 2>/dev/null)" = temurin ] || die "job $job: setup-java: only distribution temurin is supported"
+                    [[ $(sed -n 's/^java-version=//p' "$w") =~ ^[0-9]+$ ]] || die "job $job: setup-java: java-version must be a major version number"
+                fi
+                ;;
+            *) die "job $job: a step with neither run nor uses (${m##*/})" ;;
+        esac
+    done
+}
+
+# runs-on label -> container image ("" = cannot run here).
+image_for() {
+    case "$1" in
+        ubuntu-latest) echo "$UBUNTU_LATEST" ;;
+        ubuntu-2[0-9].04) echo "ubuntu:${1#ubuntu-}" ;;
+        ubuntu-*) die "runs-on $1: no matching image known to ci-local: teach it" ;;
+        *) echo "" ;;
+    esac
+}
+
+# Expand a job into "label<TAB>display name" lines (one per matrix.os entry).
+expand_job() {
+    local job=$1 jname runs_on mos os
+    IFS=$'\t' read -r jname runs_on mos < "$WORK/$job/info"
+    if [[ $runs_on == *'${{ matrix.os }}'* ]]; then
+        [ -n "$mos" ] || die "job $job: runs-on uses matrix.os, but no os list was found"
+        for os in ${mos//,/ }; do
+            printf '%s\t%s\n' "${runs_on//'${{ matrix.os }}'/$os}" "${jname//'${{ matrix.os }}'/$os}"
+        done
+    elif [[ $runs_on == *'${{'* ]]; then
+        die "job $job: runs-on \"$runs_on\" is not supported by ci-local: teach it"
+    else
+        printf '%s\t%s\n' "$runs_on" "$jname"
+    fi
+}
+
+mapfile -t all_jobs < "$WORK/jobs"
+if [ "$job_arg" = all ]; then
+    selected=("${all_jobs[@]}")
+else
+    grep -qxF -- "$job_arg" "$WORK/jobs" || die "--job: one of: all ${all_jobs[*]}; got: $job_arg"
+    selected=("$job_arg")
+fi
+for j in "${selected[@]}"; do check_job "$j"; done
+
+if [ "$list" = 1 ]; then
+    for j in "${selected[@]}"; do
+        while IFS=$'\t' read -r label disp; do
+            img="$(image_for "$label")"
+            echo "job $j: $disp  [$label -> ${img:-GitHub only}]"
+        done < <(expand_job "$j")
+        for m in "$WORK/$j"/*.meta; do
+            IFS=$'\t' read -r kind name wd uses < "$m"
+            if [ "$kind" = run ]; then echo "  run   ${name/#-/(unnamed)}"; else echo "  uses  $uses  (local stand-in)"; fi
+        done
+    done
+    exit 0
+fi
+
+command -v podman >/dev/null || die "podman is not installed"
+
+# Files for actions/checkout: what git knows about, minus deleted ones.
+FILES="$WORK/files"
+: > "$FILES"
+if git -C "$ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    while IFS= read -r -d '' p; do
+        [ -e "$ROOT/$p" ] || [ -L "$ROOT/$p" ] || continue
+        printf '%s\0' "$p" >> "$FILES"
+    done < <(git -C "$ROOT" ls-files -z --cached --others --exclude-standard)
+    dirty="$(git -C "$ROOT" status --porcelain | wc -l)"
+else
+    die "$ROOT is not a git work tree"
+fi
+repo="$(basename "$(git -C "$ROOT" remote get-url origin 2>/dev/null || echo arlecchino)" .git)"
+WS="/home/runner/work/$repo/$repo"
+
+case "$(uname -m)" in
+    x86_64) jdk_arch=x64 ;;
+    aarch64) jdk_arch=aarch64 ;;
+    *) die "no Temurin build known for $(uname -m)" ;;
+esac
+
+# Runs inside the container as root: what the runner image has preinstalled.
+prep='
+set -eu
+export DEBIAN_FRONTEND=noninteractive
+rm -f /etc/apt/apt.conf.d/docker-clean
+echo "::ci-local:: preparing the runner stand-in (apt: build-essential git curl sudo fontconfig)"
+apt-get update -qq >/dev/null
+# fontconfig and a font: Java AWT (midp-rt) needs them, the runner has them.
+apt-get install -y -qq --no-install-recommends ca-certificates curl git sudo build-essential \
+    xz-utils unzip zip fontconfig fonts-dejavu-core >/dev/null
+echo "ALL ALL=(ALL:ALL) NOPASSWD: ALL" > /etc/sudoers.d/ci-local
+chmod 440 /etc/sudoers.d/ci-local
+# keep-id gave the host uid a passwd entry (in Ubuntu images: "ubuntu");
+# call it runner with HOME=/home/runner, as on GitHub.
+u="$(getent passwd "$CI_UID" | cut -d: -f1)"
+[ "$u" = runner ] || usermod -l runner -d /home/runner "$u"
+mkdir -p /home/runner/work
+chown "$CI_UID:$CI_GID" /home/runner /home/runner/work
+exec setpriv --reuid="$CI_UID" --regid="$CI_GID" --init-groups bash /ci-steps/run-steps
+'
+
+# Runs inside as the unprivileged user: toolchains, then every step in order;
+# stops at the first failure, as a GitHub job does.
+cat > "$WORK/run-steps" <<'INNER'
+set -u
+cd /ci-steps
+: > /ci/steps
+export PATH="$HOME/.cargo/bin:$PATH"
+
+jdk() {  # jdk <major>: print the JAVA_HOME of Temurin <major>, fetching it once
+    local d=/opt/ci-jdk/temurin-$1
+    if [ ! -x "$d/bin/java" ]; then
+        echo "::ci-local:: fetching Temurin $1 from api.adoptium.net" >&2
+        rm -rf "$d.part"; mkdir -p "$d.part"
+        curl -fsSL "https://api.adoptium.net/v3/binary/latest/$1/ga/linux/$JDK_ARCH/jdk/hotspot/normal/eclipse" \
+            | tar -xz -C "$d.part" --strip-components=1 || { rm -rf "$d.part"; return 1; }
+        mv "$d.part" "$d"
+    fi
+    echo "$d"
+}
+use_java() {  # use_java <major>: what setup-java exports
+    local d
+    d="$(jdk "$1")" || return 1
+    export JAVA_HOME="$d" PATH="$d/bin:$PATH"
+    export "JAVA_HOME_$1_X64=$d"
+}
+
+echo "::ci-local:: runner stand-in: Rust stable (rustup), Temurin $DEFAULT_JAVA as the default JDK"
+if [ -x "$HOME/.cargo/bin/rustup" ]; then
+    rustup -q update stable --no-self-update || exit 3
+else
+    curl -fsSL https://sh.rustup.rs | sh -s -- -y -q --no-modify-path --profile minimal \
+        --default-toolchain stable --component clippy,rustfmt || exit 3
+fi
+rustc --version
+use_java "$DEFAULT_JAVA" || exit 3
+
+status=OK
+for meta in *.meta; do
+    IFS=$(printf "\t") read -r kind name wd uses < "$meta"
+    n=${meta%.meta}
+    [ "$kind" = uses ] && name=${uses%@*}
+    if [ "$status" != OK ]; then printf '%s\tskipped\t0\t%s\n' "$n" "$name" >> /ci/steps; continue; fi
+    t0=$(date +%s)
+    rc=0
+    if [ "$kind" = uses ]; then
+        case "$uses" in
+            actions/checkout@*)
+                echo "::ci-local:: $n $uses: copying the tree into $GITHUB_WORKSPACE"
+                find "$GITHUB_WORKSPACE" -mindepth 1 -maxdepth 1 ! -name target -exec rm -rf {} +
+                tar -C /src --null -T /ci-steps/files -cf - | tar -C "$GITHUB_WORKSPACE" -xpf - || rc=$?
+                ;;
+            actions/setup-java@*)
+                v=$(sed -n "s/^java-version=//p" "$n.with")
+                echo "::ci-local:: $n $uses: Temurin $v"
+                use_java "$v" && java -version 2>&1 | head -1 || rc=1
+                ;;
+            Swatinem/rust-cache@*)
+                echo "::ci-local:: $n $uses: target/ and CARGO_HOME are kept on disk between runs"
+                ;;
+        esac
+    else
+        echo "::ci-local:: $n run: $name"
+        : > /tmp/github_env; : > /tmp/github_path
+        ( cd "$GITHUB_WORKSPACE/$wd" && GITHUB_ENV=/tmp/github_env GITHUB_PATH=/tmp/github_path \
+            exec bash --noprofile --norc -eo pipefail "/ci-steps/$n.sh" ) || rc=$?
+        while IFS= read -r kv; do [ -n "$kv" ] && export "$kv"; done < /tmp/github_env
+        while IFS= read -r p; do [ -n "$p" ] && PATH="$p:$PATH"; done < /tmp/github_path
+    fi
+    dt=$(( $(date +%s) - t0 ))
+    echo "::ci-local:: $n exit $rc after $dt s: $name"
+    if [ $rc -eq 0 ]; then st=ok; else st="FAILED($rc)"; status=FAILED; fi
+    printf '%s\t%s\t%s\t%s\n' "$n" "$st" "$dt" "$name" >> /ci/steps
+done
+[ "$status" = OK ]
+INNER
+
+for j in "${selected[@]}"; do
+    cp "$FILES" "$WORK/$j/files"
+    cp "$WORK/run-steps" "$WORK/$j/run-steps"
+done
+
+cid=""
+cleanup() { [ -n "$cid" ] && podman rm -f "$cid" >/dev/null 2>&1 || true; }
+trap 'cleanup; exit 130' INT TERM
+
+summary=() overall=0 ran=0
+for j in "${selected[@]}"; do
+    while IFS=$'\t' read -r label disp; do
+        image="$(image_for "$label")"
+        if [ -z "$image" ]; then
+            summary+=("$(printf '%-28s GitHub only: a %s runner is not reproducible locally' "$disp" "$label")")
+            continue
+        fi
+        ran=1
+        [[ $image == */* ]] || image="docker.io/library/$image"
+        jdir="$STATE/$j"
+        mkdir -p "$jdir/work/target" "$jdir/target" "$jdir/cargo" "$jdir/rustup" "$STATE/jdk" "$STATE/apt-archives"
+        rm -f "$jdir/steps"
+        envs=(-e CI=true -e GITHUB_ACTIONS=true -e RUNNER_OS=Linux -e HOME=/home/runner -e LANG=C.UTF-8
+              -e GITHUB_WORKSPACE="$WS" -e RUNNER_TEMP=/tmp -e CARGO_BUILD_JOBS="$JOBS"
+              -e CI_UID="$(id -u)" -e CI_GID="$(id -g)" -e DEFAULT_JAVA="$DEFAULT_JAVA" -e JDK_ARCH="$jdk_arch")
+        if [ -f "$WORK/env" ]; then
+            while IFS= read -r kv; do envs+=(-e "$kv"); done < "$WORK/env"
+        fi
+        cid="arlecchino-ci-local-$j-$$"
+        echo "=== ci-local: $disp in $image ($(wc -l < <(tr '\0' '\n' < "$FILES")) files, $dirty uncommitted; log: $jdir/log) ==="
+        t0=$(date +%s)
+        set +e
+        nice -n 19 ionice -c 3 podman run --rm --pull=newer --name "$cid" --userns=keep-id --user 0 \
+            -v "$ROOT:/src:ro" -v "$WORK/$j:/ci-steps:ro" -v "$jdir:/ci" \
+            -v "$jdir/work:$WS" -v "$jdir/target:$WS/target" \
+            -v "$jdir/cargo:/home/runner/.cargo" -v "$jdir/rustup:/home/runner/.rustup" \
+            -v "$STATE/jdk:/opt/ci-jdk" -v "$STATE/apt-archives:/var/cache/apt/archives" \
+            "${envs[@]}" "$image" bash -c "$prep" 2>&1 | tee "$jdir/log"
+        rc=${PIPESTATUS[0]}
+        set -e
+        cid=""
+        dt=$(( $(date +%s) - t0 ))
+        if [ "$rc" = 0 ]; then verdict=green; else verdict="FAILED (exit $rc)"; overall=1; fi
+        summary+=("$(printf '%-28s %s in %dm%02ds  [%s -> %s]' "$disp" "$verdict" $(( dt / 60 )) $(( dt % 60 )) "$label" "$image")")
+        if [ -s "$jdir/steps" ]; then
+            while IFS=$'\t' read -r n st sdt sname; do
+                summary+=("$(printf '    %-11s %s  %-48s %4ss' "$st" "$n" "$sname" "$sdt")")
+            done < "$jdir/steps"
+        else
+            summary+=("    the runner stand-in could not be prepared (no step ran); see the log")
+        fi
+    done < <(expand_job "$j")
+done
+
+echo
+echo "=== ci-local summary ($ROOT) ==="
+printf '%s\n' "${summary[@]}"
+[ "$ran" = 1 ] || { echo "nothing in the selection runs locally"; exit 2; }
+if [ "$overall" = 0 ]; then echo "result: every local job green"; else echo "result: FAILED; logs in $STATE/<job>/log"; fi
+exit "$overall"
