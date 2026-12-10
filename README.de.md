@@ -740,6 +740,12 @@ Die Engine-Konfiguration ist TOML/JSON. Reihenfolge der Auswahl: `--config PATH`
 (`jar`/`tool`), `path`, `args` (mit `{jar}`/`{out}`), optional `sources_subdir` und
 `normalize` (`none`/`jadx`).
 
+## Weitere Projekte des Autors
+
+[Rexon](https://github.com/wehrwolfmann/rexon) — ein Desktop-Manager für Linux in Rust und Qt:
+installiert und wechselt Desktops, wendet Themes, Erweiterungen und Live-Hintergründe
+(Wallpaper-Engine-Szenen und -Videos) an und passt Steam an.
+
 ## Mitwirken
 
 Beiträge stehen wie das Projekt unter der Apache License 2.0.

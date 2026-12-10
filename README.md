@@ -696,6 +696,12 @@ The engine configuration is TOML/JSON. Resolution order: `--config PATH` →
 Each `[[engine]]` has `name`, `type` (`names`/`renamed`), `kind` (`jar`/`tool`), `path`,
 `args` (with `{jar}`/`{out}`), optional `sources_subdir` and `normalize` (`none`/`jadx`).
 
+## Also by the author
+
+[Rexon](https://github.com/wehrwolfmann/rexon) — a Linux desktop manager written in Rust and Qt:
+installs and switches desktops, applies themes, extensions and live wallpapers
+(Wallpaper Engine scenes and videos) and customizes Steam.
+
 ## Contributing
 
 Contributions are licensed under the Apache License 2.0, like the project.
